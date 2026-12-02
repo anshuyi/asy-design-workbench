@@ -1,0 +1,169 @@
+"""Installed-package terminal acceptance. Only runs on a disposable macOS Actions runner."""
+import errno
+import hashlib
+import json
+import os
+from pathlib import Path
+import pty
+import secrets
+import select
+import signal
+import subprocess
+import sys
+import termios
+import time
+
+
+def run(cmd, **options):
+    return subprocess.check_output([str(arg) for arg in cmd], text=True, **options).strip()
+
+
+def install(temp, candidate, flags, env=None):
+    kit = temp / ('wb-' + candidate) / 'codex-design-skill'
+    cmd = ['/bin/bash', kit / 'macos/bootstrap.sh', '--install-root', temp / 'wb app',
+           '--skill-root', temp / 'wb skills/设计工作台', '--client', 'WorkBuddy',
+           '--workbuddy-root', temp / 'wb buddy', *flags]
+    result = json.loads(run(cmd, env=env, stdin=subprocess.DEVNULL, timeout=420))
+    assert result['localToolsReady'] and result['connector']['registered']
+    assert Path(result['connector']['configFile']).is_file()
+    assert result['kitVersion'] == '1.2.0-' + candidate
+    return result
+
+
+def terminal_wizard_pid(script, studio):
+    """A visible-launch request must produce a wizard on a TTY owned by Terminal.app."""
+    end = time.monotonic() + 40
+    while time.monotonic() < end:
+        rows = {}
+        for line in run(['/bin/ps', '-axww', '-o', 'pid=,ppid=,tty=,command=']).splitlines():
+            parts = line.strip().split(None, 3)
+            if len(parts) == 4:
+                rows[int(parts[0])] = (int(parts[1]), parts[2], parts[3])
+        for pid, (ppid, tty, command) in rows.items():
+            if tty.startswith('?') or not command.endswith(str(script) + ' ' + studio):
+                continue
+            while ppid in rows and ppid > 1:
+                ppid, _, cmd = rows[ppid]
+                if '/Terminal.app/' in cmd:
+                    return pid
+        time.sleep(0.35)
+    raise RuntimeError('LaunchServices accepted the file, but no wizard on a Terminal.app TTY was observed')
+
+
+def exercise_prompt(launcher, invalid, valid, log):
+    master, slave = pty.openpty()
+    seen = bytearray()
+    pos = 0
+
+    def wait_for(phrase):
+        nonlocal pos
+        token = phrase.encode('utf-8')
+        until = time.monotonic() + 45
+        while time.monotonic() < until:
+            found = seen.find(token, pos)
+            if found >= 0:
+                pos = found + len(token)
+                return
+            if select.select([master], [], [], 0.2)[0]:
+                try:
+                    chunk = os.read(master, 8192)
+                except OSError as exc:
+                    if exc.errno != errno.EIO:
+                        raise
+                    break
+                if not chunk:
+                    break
+                seen.extend(chunk)
+        raise RuntimeError('The expected terminal message did not appear: ' + phrase)
+
+    prompt = '请粘贴自己的图片密钥，然后按回车'
+    try:
+        with subprocess.Popen([str(launcher)], stdin=slave, stdout=slave, stderr=slave) as child:
+            try:
+                wait_for('https://code.heihuzi.ai/register?aff=A44KGZ4H4QNG')
+                for key in [invalid, valid]:
+                    wait_for(prompt)
+                    assert not (termios.tcgetattr(slave)[3] & termios.ECHO), 'TTY echo is enabled'
+                    os.write(master, key.encode() + b'\r')
+                    if key == invalid:
+                        wait_for('网站拒绝了这个密钥')
+                wait_for('账户已连接，密钥已保存在本机')
+                assert child.wait(timeout=20) == 0
+            finally:
+                if child.poll() is None:
+                    child.kill()
+    finally:
+        os.close(master)
+        os.close(slave)
+    assert valid.encode() not in seen and invalid.encode() not in seen, 'TTY transcript disclosed input'
+    assert log.read_text().splitlines() == ['rejected', 'accepted'], 'Unexpected provider requests'
+
+
+def main(temp):
+    assert os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'darwin'
+    assert temp == Path(os.environ['RUNNER_TEMP']).resolve()
+    root = temp / 'wb app'
+    prior = install(temp, 'rc1', ['--no-start'])
+    prior_release = (root / 'current-release').read_text().strip()
+    sentinel = root / 'data/test-upgrade.txt'
+    sentinel.parent.mkdir(exist_ok=True)
+    sentinel.write_text('RC1 user data')
+    valid = 'test-' + secrets.token_hex(32)
+    invalid = 'rejected-' + secrets.token_hex(32)
+    log = temp / 'terminal-model-calls.txt'
+    # Only the installed, isolated server receives the mock. It cannot call a real provider.
+    hook = temp / 'terminal-provider.mjs'
+    hook.write_text('''
+import {appendFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
+  globalThis.fetch = async function(url, options={}) {
+    if (String(url) !== 'https://code.heihuzi.ai/v1/models' || (options.method || 'GET') !== 'GET') {
+      appendFileSync(process.env.ASY_CI_CALLS, 'unexpected\\n');
+      throw Error('The terminal fixture only permits model lookup');
+    }
+    const token = (new Headers(options.headers).get('authorization') ?? '').replace(/^Bearer /, '');
+    const accepted = createHash('sha256').update(token).digest('hex') === process.env.ASY_CI_DIGEST;
+    appendFileSync(process.env.ASY_CI_CALLS, accepted ? 'accepted\\n' : 'rejected\\n');
+    return accepted ? Response.json({data:[{id:'gpt-image-2.6-flare'}]}) : new Response('', {status:401});
+  };
+}
+''')
+    env = dict(os.environ, NODE_OPTIONS='--import=' + hook.as_uri(),
+               ASY_CI_CALLS=str(log), ASY_CI_DIGEST=hashlib.sha256(valid.encode()).hexdigest())
+    current = install(temp, 'rc2', [], env)
+    assert sentinel.read_text() == 'RC1 user data'
+    release_name = (root / 'current-release').read_text().strip()
+    assert release_name != prior_release
+    assert prior['runner'] == current['runner']
+    release = root / 'releases' / release_name
+    wizard = release / 'app/scripts/workbench-account-wizard.mjs'
+    studio = current['workbenchUrl']
+    launcher = Path(current['onboarding']['launcher'])
+    assert launcher.is_file() and os.access(launcher, os.X_OK)
+    try:
+        gui = subprocess.run(['/bin/launchctl', 'print', 'gui/' + str(os.getuid())],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        if current['onboarding']['state'] == 'opened':
+            pid = terminal_wizard_pid(wizard, studio)
+            os.kill(pid, signal.SIGTERM)
+            print('Terminal.app launched the installed account wizard on its own TTY.', flush=True)
+        elif current['onboarding']['state'] == 'manual' and not gui:
+            print('Runner has no GUI session. The manual launcher is being exercised on a PTY.', flush=True)
+        else:
+            raise RuntimeError('A first installation with a desktop must open the account terminal.')
+        assert not log.exists(), 'Launching the wizard made a provider request before the user entered a key'
+        exercise_prompt(launcher, invalid, valid, log)
+        status = run([release / 'runtime/node/bin/node', wizard, '--status', studio])
+        assert status == 'configured'
+        restored = install(temp, 'rc2', [], env)
+        assert restored['onboarding']['state'] == 'configured'
+        assert restored['onboarding']['launcher'] == str(launcher)
+        assert log.read_text().splitlines() == ['rejected', 'accepted']
+        print('RC1 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
+    finally:
+        run(['/bin/bash', current['runner'], 'stop'])
+
+
+if __name__ == '__main__':
+    main(Path(sys.argv[1]).resolve())

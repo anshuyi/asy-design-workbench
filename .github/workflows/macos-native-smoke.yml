@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       darwin_arm64_sha256:
-        description: SHA-256 of the local v1.2.0-rc1 Apple Silicon archive
+        description: SHA-256 of the v1.2.0-rc2 Apple Silicon archive
         required: true
         type: string
       darwin_x64_sha256:
-        description: SHA-256 of the local v1.2.0-rc1 Intel archive
+        description: SHA-256 of the v1.2.0-rc2 Intel archive
         required: true
         type: string
 
@@ -17,7 +17,7 @@ permissions:
 jobs:
   native:
     name: macOS ${{ matrix.arch }} release smoke
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -25,52 +25,48 @@ jobs:
           - runner: macos-15
             arch: arm64
             machine: arm64
+            prior_sha256: 79bbeb96daed0c0c89290b868a2955f7d489c3272ea1abd4edc5072dc815d7d7
           - runner: macos-15-intel
             arch: x64
             machine: x86_64
+            prior_sha256: 7388af3370f6a24c9504d169981034f8310828a50d08b2c0172470e38788ada0
     runs-on: ${{ matrix.runner }}
     env:
       TARGET_ARCH: ${{ matrix.arch }}
       TARGET_MACHINE: ${{ matrix.machine }}
+      PRIOR_DIGEST: ${{ matrix.prior_sha256 }}
       ARM_DIGEST: ${{ inputs.darwin_arm64_sha256 }}
       INTEL_DIGEST: ${{ inputs.darwin_x64_sha256 }}
     steps:
-      - name: Download and verify the candidate for this CPU
+      - name: Download both official archives and verify their hashes
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$(uname -m)" = "$TARGET_MACHINE" ]]
-          [[ "$ARM_DIGEST" =~ ^[a-f0-9]{64}$ && "$INTEL_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$(uname -m)" == "$TARGET_MACHINE" ]]
           sw_vers
           uname -m
           cd "$RUNNER_TEMP"
-          archive="asy-design-workbench-1.2.0-rc1-darwin-$TARGET_ARCH.zip"
-          expected="$ARM_DIGEST"
-          if [[ "$TARGET_ARCH" == "x64" ]]; then expected="$INTEL_DIGEST"; fi
-          curl --fail --silent --show-error --location --retry 3 -o "$archive" "https://github.com/anshuyi/asy-design-workbench/releases/download/v1.2.0-rc1/$archive"
-          printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 -c -
-          mkdir "$RUNNER_TEMP/wb-kit"
-          ditto -x -k "$archive" "$RUNNER_TEMP/wb-kit"
-          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/verify-installed-generation.mjs" "https://raw.githubusercontent.com/anshuyi/asy-design-workbench/$GITHUB_SHA/.github/scripts/verify-installed-generation.mjs"
-      - name: Install, verify connector, then exercise the native keychain and artwork library
+          for rc in rc1 rc2; do
+            archive="asy-design-workbench-1.2.0-$rc-darwin-$TARGET_ARCH.zip"
+            expected="$PRIOR_DIGEST"
+            if [[ "$rc" == rc2 ]]; then
+              expected="$ARM_DIGEST"
+              if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_DIGEST"; fi
+            fi
+            [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+            curl -fsSL --retry 3 -o "$archive" "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.2.0-$rc/$archive"
+            printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 -c -
+            mkdir "$RUNNER_TEMP/wb-$rc"
+            ditto -x -k "$archive" "$RUNNER_TEMP/wb-$rc"
+          done
+          for script in verify-terminal.py verify-installed-generation.mjs; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$script" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/scripts/$script"
+          done
+      - name: Upgrade, check the Terminal and hidden input, then test native credentials and image generation
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/wb-app"
-          skill="$RUNNER_TEMP/wb-skills/codex-design-workbench"
-          buddy="$RUNNER_TEMP/wb-buddy"
-          cd "$RUNNER_TEMP/wb-kit/codex-design-skill"
-          /bin/bash macos/bootstrap.sh --install-root "$root" --skill-root "$skill" --client WorkBuddy --workbuddy-root "$buddy" --no-start > "$RUNNER_TEMP/wb-install.json"
-          id="$(cat "$root/current-release")"
-          [[ "$id" =~ ^[a-zA-Z0-9._-]+$ ]]
-          release="$root/releases/$id"
-          node="$release/runtime/node/bin/node"
-          [[ "$("$node" -p process.arch)" == "$TARGET_ARCH" ]]
-          "$node" --version
-          "$node" -e 'const fs=require("node:fs");const path=process.argv[1];const r=JSON.parse(fs.readFileSync(path,"utf8"));if(r.kitVersion!=="1.2.0-rc1"||r.localToolsReady!==true||r.connector.registered!==true||!fs.existsSync(r.connector.configFile))throw Error("WorkBuddy installation contract failed")' "$RUNNER_TEMP/wb-install.json"
-          /bin/bash "$skill/run.sh" doctor
-          # This is a disposable GitHub-hosted VM. Use a dedicated unlocked keychain
-          # for the random fixture credential and restore the runner's keychain list.
+          # All credentials on this disposable VM are synthetic.
           keychain="$RUNNER_TEMP/asy-native-test.keychain-db"
           original="$(security default-keychain -d user | sed -E 's/^[[:space:]]*"//;s/"[[:space:]]*$//')"
           previous=()
@@ -88,4 +84,12 @@ jobs:
           unset password
           security list-keychains -d user -s "$keychain" "${previous[@]}"
           security default-keychain -d user -s "$keychain"
+          python3 "$RUNNER_TEMP/verify-terminal.py" "$RUNNER_TEMP"
+          root="$RUNNER_TEMP/wb app"
+          id="$(cat "$root/current-release")"
+          [[ "$id" =~ ^[a-zA-Z0-9._-]+$ ]]
+          release="$root/releases/$id"
+          node="$release/runtime/node/bin/node"
+          [[ "$("$node" -p process.arch)" == "$TARGET_ARCH" ]]
+          /bin/bash "$RUNNER_TEMP/wb skills/设计工作台/run.sh" doctor
           "$node" "$RUNNER_TEMP/verify-installed-generation.mjs" "$release"
