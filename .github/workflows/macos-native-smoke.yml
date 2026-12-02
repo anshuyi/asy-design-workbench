@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       darwin_arm64_sha256:
-        description: SHA-256 of the v1.2.0-rc2 Apple Silicon archive
+        description: SHA-256 of the v1.2.0-rc3 Apple Silicon archive
         required: true
         type: string
       darwin_x64_sha256:
-        description: SHA-256 of the v1.2.0-rc2 Intel archive
+        description: SHA-256 of the v1.2.0-rc3 Intel archive
         required: true
         type: string
 
@@ -46,10 +46,10 @@ jobs:
           sw_vers
           uname -m
           cd "$RUNNER_TEMP"
-          for rc in rc1 rc2; do
+          for rc in rc1 rc3; do
             archive="asy-design-workbench-1.2.0-$rc-darwin-$TARGET_ARCH.zip"
             expected="$PRIOR_DIGEST"
-            if [[ "$rc" == rc2 ]]; then
+            if [[ "$rc" == rc3 ]]; then
               expected="$ARM_DIGEST"
               if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_DIGEST"; fi
             fi

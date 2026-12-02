@@ -131,7 +131,7 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
 ''')
     env = dict(os.environ, NODE_OPTIONS='--import=' + hook.as_uri(),
                ASY_CI_CALLS=str(log), ASY_CI_DIGEST=hashlib.sha256(valid.encode()).hexdigest())
-    current = install(temp, 'rc2', [], env)
+    current = install(temp, 'rc3', [], env)
     assert sentinel.read_text() == 'RC1 user data'
     release_name = (root / 'current-release').read_text().strip()
     assert release_name != prior_release
@@ -156,7 +156,7 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
         exercise_prompt(launcher, invalid, valid, log)
         status = run([release / 'runtime/node/bin/node', wizard, '--status', studio])
         assert status == 'configured'
-        restored = install(temp, 'rc2', [], env)
+        restored = install(temp, 'rc3', [], env)
         assert restored['onboarding']['state'] == 'configured'
         assert restored['onboarding']['launcher'] == str(launcher)
         assert log.read_text().splitlines() == ['rejected', 'accepted']
