@@ -1,0 +1,163 @@
+// node tests/verify-installed-generation.mjs <installed-release-dir>
+// Windows: directory containing runtime/node/node.exe and app/. Mac: releases/<version>-darwin-<arch>/.
+// For a source build: node tests/verify-installed-generation.mjs --source-build <design-agent-dir>
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createHash, randomBytes, randomUUID} from 'node:crypto';
+import {appendFile, mkdtemp, readFile, realpath, rm} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {createServer} from 'node:net';
+import {tmpdir} from 'node:os';
+import {basename, dirname, join, resolve} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const digest = input => createHash('sha256').update(input).digest('hex');
+const model = 'gpt-image-2.6-flare';
+
+// Registered only in the child serving the test library. Every fetch either returns a
+// deterministic provider response or throws locally. No provider network request is made.
+function mockProvider() {
+  globalThis.fetch = async (input, options = {}) => {
+    const headers = new Headers(options.headers);
+    const bearer = headers.get('Authorization') || '';
+    if (!bearer.startsWith('Bearer ') || digest(bearer.slice(7)) !== process.env.ASY_SMOKE_DIGEST) {
+      throw new Error('Test credential did not round-trip through the native vault');
+    }
+    const url = String(input);
+    if (url === 'https://code.heihuzi.ai/v1/models' && (options.method || 'GET') === 'GET') {
+      await appendFile(process.env.ASY_SMOKE_CALLS, 'models\n');
+      return Response.json({data:[{id:model}]});
+    }
+    if (url === 'https://code.heihuzi.ai/v1/images/generations' && options.method === 'POST') {
+      const request = JSON.parse(options.body);
+      assert.equal(request.model,model);
+      assert.equal(request.size,'1024x1024');
+      const sharp = createRequire(process.env.ASY_SMOKE_ENTRY)('sharp');
+      const png = await sharp({create:{width:1024,height:1024,channels:3,background:'#6b3760'}}).png().toBuffer();
+      await appendFile(process.env.ASY_SMOKE_CALLS, 'generation\n');
+      return Response.json({data:[{b64_json:png.toString('base64')}]});
+    }
+    throw new Error('Unexpected external request in isolated native test');
+  };
+}
+
+async function unusedPort() {
+  const probe = createServer();
+  await new Promise((ok,fail) => probe.once('error',fail).listen(0,'127.0.0.1',ok));
+  const {port} = probe.address();
+  await new Promise((ok,fail) => probe.close(error => error ? fail(error) : ok()));
+  return port;
+}
+
+async function launch(node, entry, temp, keyDigest) {
+  const port = await unusedPort();
+  const origin = 'http://127.0.0.1:' + port;
+  const env = {};
+  for (const name of ['PATH','SystemRoot','SYSTEMDRIVE','WINDIR','COMSPEC','HOME','USERPROFILE','LANG']) {
+    if (process.env[name]) env[name] = process.env[name];
+  }
+  const child = spawn(node, ['--import', import.meta.url, entry], {
+    cwd:temp, windowsHide:true, stdio:['ignore','ignore','pipe'],
+    env:{...env, TEMP:temp, TMP:temp, TMPDIR:temp, WORKBENCH_ROOT:temp, WORKBENCH_DATA:join(temp,'data'),
+      DESIGN_PORT:String(port), ASY_NATIVE_SMOKE_CHILD:'1', ASY_SMOKE_DIGEST:keyDigest,
+      ASY_SMOKE_CALLS:join(temp,'requests.log'), ASY_SMOKE_ENTRY:entry},
+  });
+  child.stderr.resume();
+  const exited = new Promise(resolveExit => {
+    child.once('error',() => resolveExit(-1));
+    child.once('exit',code => resolveExit(code));
+  });
+  const stop = async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    await Promise.race([exited,delay(5000,undefined,{ref:false})]);
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await exited;
+  };
+  try {
+    let ready = false;
+    for (let i=0;i<200;i++) {
+      if (child.exitCode !== null || child.signalCode !== null) throw new Error('Isolated package process stopped before startup');
+      try {
+        const receipt = JSON.parse(await readFile(join(temp,'.runtime','workbench-'+port+'.json'),'utf8'));
+        if (receipt.pid === child.pid && receipt.root === temp && receipt.port === port) {ready=true;break;}
+      } catch { /* process has not yet written its private startup receipt */ }
+      await delay(100);
+    }
+    assert.ok(ready,'No startup receipt from the isolated package process');
+    const boot = await fetch(origin+'/design/api/bootstrap',{redirect:'error',signal:AbortSignal.timeout(8000)});
+    assert.ok(boot.ok);
+    const {token,service} = await boot.json();
+    assert.equal(service,'codex-workbench');
+    const headers = {Cookie:boot.headers.get('set-cookie').split(';')[0],Origin:origin,'X-Design-Token':token,'Content-Type':'application/json'};
+    const api = async (path,method='GET',input) => {
+      const r = await fetch(origin+'/design/api/generation/'+path, {
+        method,headers,body:input === undefined ? undefined : JSON.stringify(input),
+        redirect:'error',signal:AbortSignal.timeout(35000),
+      });
+      assert.ok(r.ok, method+' '+path+' failed with '+r.status);
+      return r;
+    };
+    return {api,stop};
+  } catch(error) { await stop();throw error; }
+}
+
+async function verify() {
+  assert.ok(['win32','darwin'].includes(process.platform),'Run on native Windows or macOS');
+  const args = process.argv.slice(2);
+  const source = args.length===2 && args[0]==='--source-build';
+  if ((!source && args.length!==1) || args.at(-1)?.startsWith('--')) throw Error('Expected an installed release directory or --source-build <directory>');
+  const directory = await realpath(resolve(args.at(-1)));
+  const app = source ? directory : join(directory,'app');
+  const runtime = source ? process.execPath : join(directory,'runtime','node',process.platform==='darwin'?'bin/node':'node.exe');
+  const node = await realpath(runtime);
+  const entry = await realpath(join(app,'dist','workbench-server.mjs'));
+  const tempBase = await realpath(tmpdir());
+  const temp = await mkdtemp(join(tempBase,'asy-native-'));
+  const key = 'test-'+randomBytes(32).toString('hex');
+  let server, canRemove = false;
+  try {
+    server = await launch(node,entry,temp,digest(key));
+    assert.deepEqual(await (await server.api('account')).json(),{configured:false,model});
+    canRemove = true;
+    assert.deepEqual(await (await server.api('account','PUT',{key})).json(),{configured:true,model});
+    await server.stop();server=undefined;
+    server=await launch(node,entry,temp,digest(key));
+    assert.deepEqual(await (await server.api('account/test','POST')).json(),{configured:true,model});
+    const input = {requestId:randomUUID(),prompt:'原生安装包验收',size:'1024x1024'};
+    const job = await (await server.api('jobs','POST',input)).json();
+    const replay = await (await server.api('jobs','POST',input)).json();
+    assert.equal(replay.jobId,job.jobId);
+    let result;
+    for (let i=0;i<200;i++) {
+      result=await (await server.api('jobs/'+job.jobId)).json();
+      if (!['running','queued','saving'].includes(result.status)) break;
+      await delay(100);
+    }
+    assert.equal(result.status,'ready');
+    assert.equal(result.version,1);
+    const preview=await server.api('jobs/'+job.jobId+'/preview');
+    const bytes=Buffer.from(await preview.arrayBuffer());
+    assert.match(preview.headers.get('content-type')||'',/^image\//);
+    assert.ok(bytes.length>100);
+    assert.deepEqual(await (await server.api('account','DELETE')).json(),{configured:false,model});
+    canRemove=false;
+    assert.equal((await readFile(join(temp,'requests.log'),'utf8')).trim(),'models\nmodels\ngeneration');
+    console.log(JSON.stringify({passed:true,platform:process.platform,arch:process.arch,build:source?'source':'installed',
+      credential:'native write, restart, authenticated read, delete',provider:'local fixture',numberOfGenerations:1,previewBytes:bytes.length}));
+  } finally {
+    try {
+      if (canRemove) {
+        server ??= await launch(node,entry,temp,digest(key));
+        await server.api('account','DELETE');
+      }
+    } finally {
+      if (server) await server.stop();
+      assert.equal(dirname(await realpath(temp)),tempBase);
+      assert.match(basename(temp),/^asy-native-[\w-]+$/);
+      await rm(temp,{recursive:true,force:true});
+    }
+  }
+}
+
+if (process.env.ASY_NATIVE_SMOKE_CHILD === '1') mockProvider();
+else await verify();

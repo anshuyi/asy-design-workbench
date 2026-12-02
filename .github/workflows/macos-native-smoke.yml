@@ -1,0 +1,91 @@
+name: Verify macOS release on Intel and Apple Silicon
+on:
+  workflow_dispatch:
+    inputs:
+      darwin_arm64_sha256:
+        description: SHA-256 of the local v1.2.0-rc1 Apple Silicon archive
+        required: true
+        type: string
+      darwin_x64_sha256:
+        description: SHA-256 of the local v1.2.0-rc1 Intel archive
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: macOS ${{ matrix.arch }} release smoke
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            machine: arm64
+          - runner: macos-15-intel
+            arch: x64
+            machine: x86_64
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
+      TARGET_MACHINE: ${{ matrix.machine }}
+      ARM_DIGEST: ${{ inputs.darwin_arm64_sha256 }}
+      INTEL_DIGEST: ${{ inputs.darwin_x64_sha256 }}
+    steps:
+      - name: Download and verify the candidate for this CPU
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(uname -m)" = "$TARGET_MACHINE" ]]
+          [[ "$ARM_DIGEST" =~ ^[a-f0-9]{64}$ && "$INTEL_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          sw_vers
+          uname -m
+          cd "$RUNNER_TEMP"
+          archive="asy-design-workbench-1.2.0-rc1-darwin-$TARGET_ARCH.zip"
+          expected="$ARM_DIGEST"
+          if [[ "$TARGET_ARCH" == "x64" ]]; then expected="$INTEL_DIGEST"; fi
+          curl --fail --silent --show-error --location --retry 3 -o "$archive" "https://github.com/anshuyi/asy-design-workbench/releases/download/v1.2.0-rc1/$archive"
+          printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/wb-kit"
+          ditto -x -k "$archive" "$RUNNER_TEMP/wb-kit"
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/verify-installed-generation.mjs" "https://raw.githubusercontent.com/anshuyi/asy-design-workbench/$GITHUB_SHA/.github/scripts/verify-installed-generation.mjs"
+      - name: Install, verify connector, then exercise the native keychain and artwork library
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/wb-app"
+          skill="$RUNNER_TEMP/wb-skills/codex-design-workbench"
+          buddy="$RUNNER_TEMP/wb-buddy"
+          cd "$RUNNER_TEMP/wb-kit/codex-design-skill"
+          /bin/bash macos/bootstrap.sh --install-root "$root" --skill-root "$skill" --client WorkBuddy --workbuddy-root "$buddy" --no-start > "$RUNNER_TEMP/wb-install.json"
+          id="$(cat "$root/current-release")"
+          [[ "$id" =~ ^[a-zA-Z0-9._-]+$ ]]
+          release="$root/releases/$id"
+          node="$release/runtime/node/bin/node"
+          [[ "$("$node" -p process.arch)" == "$TARGET_ARCH" ]]
+          "$node" --version
+          "$node" -e 'const fs=require("node:fs");const path=process.argv[1];const r=JSON.parse(fs.readFileSync(path,"utf8"));if(r.kitVersion!=="1.2.0-rc1"||r.localToolsReady!==true||r.connector.registered!==true||!fs.existsSync(r.connector.configFile))throw Error("WorkBuddy installation contract failed")' "$RUNNER_TEMP/wb-install.json"
+          /bin/bash "$skill/run.sh" doctor
+          # This is a disposable GitHub-hosted VM. Use a dedicated unlocked keychain
+          # for the random fixture credential and restore the runner's keychain list.
+          keychain="$RUNNER_TEMP/asy-native-test.keychain-db"
+          original="$(security default-keychain -d user | sed -E 's/^[[:space:]]*"//;s/"[[:space:]]*$//')"
+          previous=()
+          while IFS= read -r p; do previous+=("$p"); done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//;s/"[[:space:]]*$//')
+          password="$(openssl rand -hex 32)"
+          security create-keychain -p "$password" "$keychain"
+          cleanup() {
+            security default-keychain -d user -s "$original"
+            security list-keychains -d user -s "${previous[@]}"
+            security delete-keychain "$keychain"
+          }
+          trap cleanup EXIT
+          security set-keychain-settings -lut 1800 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          unset password
+          security list-keychains -d user -s "$keychain" "${previous[@]}"
+          security default-keychain -d user -s "$keychain"
+          "$node" "$RUNNER_TEMP/verify-installed-generation.mjs" "$release"
