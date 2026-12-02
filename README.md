@@ -1,9 +1,11 @@
-# 安十一 · Codex 设计工作台
+# 安十一 · 设计工作台
 
-在 Codex 里做海报，在本机工作台查看、分层编辑并保存 PSD。将这句话发给自己电脑上的 Codex：
+在 WorkBuddy、支持本机 MCP 的智能体或工作台网页里生成海报，保存到自己的作品库，可按需分层编辑和导出 PSD。
 
-> 请从 https://github.com/anshuyi/asy-design-workbench 安装安十一的设计工作台。读取仓库根目录的 SKILL.md，识别我的系统和芯片，下载安装对应版本，完成后在右侧打开。
+把下面这句话发给电脑上的 WorkBuddy 或 Codex。
 
-Windows x64 已完成安装和 PSD 回存测试。苹果芯片与 Intel Mac 均提供单独的 macOS 13.5+ 候选包，Mac 真机安装和跨平台中文排版仍待验证。首次下载约 187–261 MB，具体大小随平台而定。每台电脑使用自己的作品库和 Codex 账号。
+> 请读取 https://github.com/anshuyi/asy-design-workbench 的 SKILL.md，为当前智能体安装设计工作台，自动选择系统和芯片，安装后打开工作台。
 
-安装过程会校验下载内容；已有自定义 Skill 或安装冲突时会提示并保留文件。安装涉及的程序和第三方许可随各平台包提供。
+首次使用 GPT Image 2.6 时，在本机工作台点击注册入口或使用已有账户，填写自己的图片 API Key。费用由该图片账户承担。Codex 用户也可继续使用内置生图。
+
+当前候选版本 [v1.2.0-rc1](https://github.com/anshuyi/asy-design-workbench/releases/tag/v1.2.0-rc1) 提供 Windows x64、苹果芯片 Mac、Intel Mac 三种分包，Mac 需要 macOS 13.5 或更高版本。详见[安装说明](SKILL.md)和该版本的实际验收记录。
