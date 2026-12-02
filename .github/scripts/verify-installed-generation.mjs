@@ -2,7 +2,7 @@
 // Windows: directory containing runtime/node/node.exe and app/. Mac: releases/<version>-darwin-<arch>/.
 // For a source build: node tests/verify-installed-generation.mjs --source-build <design-agent-dir>
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {createHash, randomBytes, randomUUID} from 'node:crypto';
 import {appendFile, mkdtemp, readFile, realpath, rm} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -97,8 +97,27 @@ async function launch(node, entry, temp, keyDigest) {
       assert.ok(r.ok, method+' '+path+' failed with '+r.status);
       return r;
     };
-    return {api,stop};
+    return {api,stop,origin};
   } catch(error) { await stop();throw error; }
+}
+
+function callMcp(node,app,origin,name,args) {
+  const req = (id,method,params) => JSON.stringify({jsonrpc:'2.0',id,method,params});
+  const input = [
+    req(1,'initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'native-package-test',version:'1'}}),
+    JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'}),
+    req(2,'tools/list',{}),req(3,'tools/call',{name,arguments:args}),'',
+  ].join('\n');
+  const client=spawnSync(node,[join(app,'scripts','workbench-bridge.mjs'),'mcp'],{
+    windowsHide:true,env:{WORKBENCH_URL:origin,SystemRoot:process.env.SystemRoot||''},
+    encoding:'utf8',input,maxBuffer:2*1024*1024,timeout:15000,
+  });
+  assert.equal(client.status,0,'The installed stdio MCP adapter should exit normally');
+  const messages=client.stdout.trim().split(/\r?\n/).map(line=>JSON.parse(line));
+  assert.equal(messages[0].result.protocolVersion,'2025-06-18');
+  assert.deepEqual(messages[1].result.tools.map(tool=>tool.name).sort(),['generate_image','get_image_job']);
+  assert.ok(!messages[2].result.isError,'The installed MCP operation should succeed');
+  return messages[2].result.content;
 }
 
 async function verify() {
@@ -124,7 +143,7 @@ async function verify() {
     server=await launch(node,entry,temp,digest(key));
     assert.deepEqual(await (await server.api('account/test','POST')).json(),{configured:true,model});
     const input = {requestId:randomUUID(),prompt:'原生安装包验收',size:'1024x1024'};
-    const job = await (await server.api('jobs','POST',input)).json();
+    const job = JSON.parse(callMcp(node,app,server.origin,'generate_image',input)[0].text);
     const replay = await (await server.api('jobs','POST',input)).json();
     assert.equal(replay.jobId,job.jobId);
     let result;
@@ -139,11 +158,17 @@ async function verify() {
     const bytes=Buffer.from(await preview.arrayBuffer());
     assert.match(preview.headers.get('content-type')||'',/^image\//);
     assert.ok(bytes.length>100);
+    const content=callMcp(node,app,server.origin,'get_image_job',{jobId:job.jobId});
+    assert.equal(JSON.parse(content[0].text).artworkId,result.artworkId);
+    const image=content.find(block=>block.type==='image' && block.mimeType==='image/png');
+    assert.ok(image,'A successful MCP job must return standard image content');
+    assert.deepEqual(Buffer.from(image.data,'base64'),bytes);
     assert.deepEqual(await (await server.api('account','DELETE')).json(),{configured:false,model});
     canRemove=false;
     assert.equal((await readFile(join(temp,'requests.log'),'utf8')).trim(),'models\nmodels\ngeneration');
     console.log(JSON.stringify({passed:true,platform:process.platform,arch:process.arch,build:source?'source':'installed',
-      credential:'native write, restart, authenticated read, delete',provider:'local fixture',numberOfGenerations:1,previewBytes:bytes.length}));
+      credential:'native write, restart, authenticated read, delete',provider:'local fixture',numberOfGenerations:1,
+      mcp:'stdio discovery, submission and image result',previewBytes:bytes.length}));
   } finally {
     try {
       if (canRemove) {
