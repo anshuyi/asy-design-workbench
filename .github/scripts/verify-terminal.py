@@ -12,6 +12,7 @@ import subprocess
 import sys
 import termios
 import time
+from urllib.request import urlopen
 
 
 def run(cmd, **options):
@@ -80,6 +81,7 @@ def exercise_prompt(launcher, invalid, valid, log):
     try:
         with subprocess.Popen([str(launcher)], stdin=slave, stdout=slave, stderr=slave) as child:
             try:
+                wait_for('AI设计大师')
                 wait_for('https://code.heihuzi.ai/register?aff=A44KGZ4H4QNG')
                 for key in [invalid, valid]:
                     wait_for(prompt)
@@ -103,11 +105,11 @@ def main(temp):
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'darwin'
     assert temp == Path(os.environ['RUNNER_TEMP']).resolve()
     root = temp / 'wb app'
-    prior = install(temp, 'rc1', ['--no-start'])
+    prior = install(temp, 'rc3', ['--no-start'])
     prior_release = (root / 'current-release').read_text().strip()
     sentinel = root / 'data/test-upgrade.txt'
     sentinel.parent.mkdir(exist_ok=True)
-    sentinel.write_text('RC1 user data')
+    sentinel.write_text('RC3 user data')
     valid = 'test-' + secrets.token_hex(32)
     invalid = 'rejected-' + secrets.token_hex(32)
     log = temp / 'terminal-model-calls.txt'
@@ -131,14 +133,18 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
 ''')
     env = dict(os.environ, NODE_OPTIONS='--import=' + hook.as_uri(),
                ASY_CI_CALLS=str(log), ASY_CI_DIGEST=hashlib.sha256(valid.encode()).hexdigest())
-    current = install(temp, 'rc3', [], env)
-    assert sentinel.read_text() == 'RC1 user data'
+    current = install(temp, 'rc4', [], env)
+    assert sentinel.read_text() == 'RC3 user data'
     release_name = (root / 'current-release').read_text().strip()
     assert release_name != prior_release
     assert prior['runner'] == current['runner']
     release = root / 'releases' / release_name
     wizard = release / 'app/scripts/workbench-account-wizard.mjs'
     studio = current['workbenchUrl']
+    with urlopen(studio, timeout=10) as page:
+        html = page.read().decode('utf-8')
+    assert '<title>AI设计大师</title>' in html and '>AI设计大师</span>' in html
+    assert 'AI设计大师' in Path(current['connector']['installedSkill']).read_text()
     launcher = Path(current['onboarding']['launcher'])
     assert launcher.is_file() and os.access(launcher, os.X_OK)
     try:
@@ -156,11 +162,11 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
         exercise_prompt(launcher, invalid, valid, log)
         status = run([release / 'runtime/node/bin/node', wizard, '--status', studio])
         assert status == 'configured'
-        restored = install(temp, 'rc3', [], env)
+        restored = install(temp, 'rc4', [], env)
         assert restored['onboarding']['state'] == 'configured'
         assert restored['onboarding']['launcher'] == str(launcher)
         assert log.read_text().splitlines() == ['rejected', 'accepted']
-        print('RC1 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
+        print('RC3 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
     finally:
         run(['/bin/bash', current['runner'], 'stop'])
 
