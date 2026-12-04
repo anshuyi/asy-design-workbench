@@ -1,9 +1,9 @@
 ---
 name: asy-design-workbench-install
-description: 为 WorkBuddy、Codex 或其他桌面智能体安装本机设计工作台，识别系统与芯片，配置本机连接器，通过用户自己的图片账户生成 GPT Image 2.6 作品。
+description: 为 WorkBuddy、Codex 或其他桌面智能体安装 AI设计大师，识别系统与芯片，配置本机连接器，通过用户自己的图片账户生成 GPT Image 2.6 作品。
 ---
 
-# 安装安十一的设计工作台
+# 安装 AI设计大师
 
 用户提出安装时，识别当前客户端、操作系统、实际 CPU 架构。Windows 用 PowerShell 的 `[Runtime.InteropServices.RuntimeInformation]::OSArchitecture`，仅 X64 选择 win32-x64。Mac 先用 `sw_vers -productVersion` 核对 13.5 或更高版本，再用 `sysctl -in hw.optional.arm64`，得到 1 时选择 darwin-arm64（包括 Rosetta 环境），否则核实 `uname -m` 为 x86_64 后选择 darwin-x64。其他系统和架构请报告实际情况。
 
@@ -23,10 +23,10 @@ WorkBuddy 安装会注册本地连接器及 Skill，自定义目录可用 `-Work
 
 ## 公开下载
 
-当前候选版本为 v1.2.0-rc3。安装前按操作系统与本机芯片选一个文件，下载到新的临时目录，校验 SHA-256，再完整解压。Windows 用户请让解压根目录的绝对路径短于 100 字符。不要在旧解压目录里覆盖文件。
+当前候选版本为 v1.2.0-rc4。安装前按操作系统与本机芯片选一个文件，下载到新的临时目录，校验 SHA-256，再完整解压。Windows 用户请让解压根目录的绝对路径短于 100 字符。不要在旧解压目录里覆盖文件。
 
 | 平台 | 文件 | SHA-256 |
 | --- | --- | --- |
-| win32-x64 | [asy-design-workbench-1.2.0-rc3-win32-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.2.0-rc3/asy-design-workbench-1.2.0-rc3-win32-x64.zip) | `7a95f08554c096fb896d396da69e4ddfcef3757c9ed905e533ea7c1bde2c8c6d` |
-| darwin-arm64 | [asy-design-workbench-1.2.0-rc3-darwin-arm64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.2.0-rc3/asy-design-workbench-1.2.0-rc3-darwin-arm64.zip) | `803e000e165c19bf1cc67f520225917c196096d38c6bdccd2eae10a3047da341` |
-| darwin-x64 | [asy-design-workbench-1.2.0-rc3-darwin-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.2.0-rc3/asy-design-workbench-1.2.0-rc3-darwin-x64.zip) | `fa9b5bec85d88f693c2cb7872031c5178258fcb50477f708a97fde9055bfd362` |
+| win32-x64 | [asy-design-workbench-1.2.0-rc4-win32-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.2.0-rc4/asy-design-workbench-1.2.0-rc4-win32-x64.zip) | `b6c1151b03eb0281ce39554229acb01c66f850a463aff46c2a26219c998dcd1d` |
+| darwin-arm64 | [asy-design-workbench-1.2.0-rc4-darwin-arm64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.2.0-rc4/asy-design-workbench-1.2.0-rc4-darwin-arm64.zip) | `51933f33217044a50286570a67a891b3e52627d4e3620a03cc9641ca1da733cc` |
+| darwin-x64 | [asy-design-workbench-1.2.0-rc4-darwin-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.2.0-rc4/asy-design-workbench-1.2.0-rc4-darwin-x64.zip) | `745dcb3ceb6051d6d7c6b8c8ee145662dc3f82ffe18d8cbd7740e7c5f9327aa6` |
