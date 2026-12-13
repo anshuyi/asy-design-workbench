@@ -89,6 +89,7 @@ def exercise_prompt(launcher, invalid, valid, log):
                     os.write(master, key.encode() + b'\r')
                     if key == invalid:
                         wait_for('网站拒绝了这个密钥')
+                wait_for('gpt-image-2.5-flare')
                 wait_for('账户已连接，密钥已保存在本机')
                 assert child.wait(timeout=20) == 0
             finally:
@@ -105,11 +106,11 @@ def main(temp):
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'darwin'
     assert temp == Path(os.environ['RUNNER_TEMP']).resolve()
     root = temp / 'wb app'
-    prior = install(temp, '1.2.0-rc4', ['--no-start'])
+    prior = install(temp, '1.3.0', ['--no-start'])
     prior_release = (root / 'current-release').read_text().strip()
     sentinel = root / 'data/test-upgrade.txt'
     sentinel.parent.mkdir(exist_ok=True)
-    sentinel.write_text('RC3 user data')
+    sentinel.write_text('1.3.0 user data')
     valid = 'test-' + secrets.token_hex(32)
     invalid = 'rejected-' + secrets.token_hex(32)
     log = temp / 'terminal-model-calls.txt'
@@ -127,14 +128,14 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
     const token = (new Headers(options.headers).get('authorization') ?? '').replace(/^Bearer /, '');
     const accepted = createHash('sha256').update(token).digest('hex') === process.env.ASY_CI_DIGEST;
     appendFileSync(process.env.ASY_CI_CALLS, accepted ? 'accepted\\n' : 'rejected\\n');
-    return accepted ? Response.json({data:[{id:'gpt-image-2.6-flare'}]}) : new Response('', {status:401});
+    return accepted ? Response.json({data:[{id:'gpt-image-2.5-flare'}]}) : new Response('', {status:401});
   };
 }
 ''')
     env = dict(os.environ, NODE_OPTIONS='--import=' + hook.as_uri(),
                ASY_CI_CALLS=str(log), ASY_CI_DIGEST=hashlib.sha256(valid.encode()).hexdigest())
-    current = install(temp, '1.3.0', [], env)
-    assert sentinel.read_text() == 'RC3 user data'
+    current = install(temp, '1.3.1', [], env)
+    assert sentinel.read_text() == '1.3.0 user data'
     release_name = (root / 'current-release').read_text().strip()
     assert release_name != prior_release
     assert prior['runner'] == current['runner']
@@ -162,11 +163,11 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
         exercise_prompt(launcher, invalid, valid, log)
         status = run([release / 'runtime/node/bin/node', wizard, '--status', studio])
         assert status == 'configured'
-        restored = install(temp, '1.3.0', [], env)
+        restored = install(temp, '1.3.1', [], env)
         assert restored['onboarding']['state'] == 'configured'
         assert restored['onboarding']['launcher'] == str(launcher)
         assert log.read_text().splitlines() == ['rejected', 'accepted']
-        print('RC4 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
+        print('1.3.0 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
     finally:
         run(['/bin/bash', current['runner'], 'stop'])
 

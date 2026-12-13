@@ -12,7 +12,7 @@ import {basename, dirname, join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const digest = input => createHash('sha256').update(input).digest('hex');
-const model = 'gpt-image-2.6-flare';
+const model = 'gpt-image-2.5-flare';
 
 // Registered only in the child serving the test library. Every fetch either returns a
 // deterministic provider response or throws locally. No provider network request is made.
@@ -27,7 +27,7 @@ function mockProvider() {
     if (url === 'https://code.heihuzi.ai/v1/models' && (options.method || 'GET') === 'GET') {
       await appendFile(process.env.ASY_SMOKE_CALLS, 'models\n');
       const off=(await readFile(process.env.ASY_SMOKE_CALLS,'utf8')).includes('offmarket');
-      return Response.json({data:[{id:model},{id:'gpt-image-future'},{id:'chat-only'},...off?[]:[{id:'gpt-image-2.5-flare'}]]});
+      return Response.json({data:[{id:model},{id:'gpt-image-future'},{id:'chat-only'},...off?[]:[{id:'gpt-image-2.6-flare'}]]});
     }
     if(url==='https://code.heihuzi.ai/v1/images/edits' && options.method==='POST'){
       const request=JSON.parse(options.body);
@@ -38,7 +38,8 @@ function mockProvider() {
     }
     if (url === 'https://code.heihuzi.ai/v1/images/generations' && options.method === 'POST') {
       const request = JSON.parse(options.body);
-      assert.equal(request.model,model);
+      const second=(await readFile(process.env.ASY_SMOKE_CALLS,'utf8')).includes('edit');
+      assert.equal(request.model,second?'gpt-image-2.6-flare':model);
       assert.equal(request.size,'1024x1024');
       const sharp = createRequire(process.env.ASY_SMOKE_ENTRY)('sharp');
       const png = await sharp({create:{width:1024,height:1024,channels:3,background:'#6b3760'}}).png().toBuffer();
@@ -155,9 +156,9 @@ async function verify() {
     server=await launch(node,entry,temp,digest(key));
     const checked=await (await server.api('account/test','POST')).json();
     assert.equal(checked.model,model);
-    const other='gpt-image-2.5-flare';
+    const other='gpt-image-2.6-flare';
     await assert.rejects(server.api('models','PUT',{model:'gpt-image-future',editModel:'',revision:checked.revision}),/409/);
-    await assert.rejects(server.api('models','PUT',{model,editModel:model,revision:checked.revision}),/409/);
+    await assert.rejects(server.api('models','PUT',{model,editModel:other,revision:checked.revision}),/409/);
     const input = {requestId:randomUUID(),prompt:'原生安装包验收',size:'1024x1024'};
     const job = JSON.parse(callMcp(node,app,server.origin,'generate_image',input)[0].text);
     const replay = await (await server.api('jobs','POST',input)).json();
@@ -179,13 +180,16 @@ async function verify() {
     const image=content.find(block=>block.type==='image' && block.mimeType==='image/png');
     assert.ok(image,'A successful MCP job must return standard image content');
     assert.deepEqual(Buffer.from(image.data,'base64'),bytes);
-    const chosen=await (await server.api('models','PUT',{model:other,editModel:other,revision:checked.revision})).json();
+    const chosen=await (await server.api('models','PUT',{model:other,editModel:model,revision:checked.revision})).json();
     assert.ok(chosen.editable);
     await server.stop();server=undefined;
     server=await launch(node,entry,temp,digest(key));
     const saved=await (await server.api('account')).json();
     assert.equal(saved.model,other);
-    assert.equal(saved.editModel,other);
+    const synced=await (await server.api('account/test','POST')).json();
+    assert.equal(synced.model,other);
+    assert.equal(synced.editModel,model);
+    assert.equal(saved.editModel,model);
     assert.equal((await (await server.api('jobs','POST',input)).json()).jobId,job.jobId);
     await assert.rejects(server.api('jobs','POST',{...input,requestId:randomUUID(),expectedModel:model}),/409/);
     const edit=JSON.parse(callMcp(node,app,server.origin,'generate_image',{...input,requestId:randomUUID(),source:{id:result.artworkId,version:1}})[0].text);
@@ -195,15 +199,22 @@ async function verify() {
       assert.ok(i<199&&!['failed','unknown'].includes(value.status),value.error);
       await delay(100);
     }
+    const second=JSON.parse(callMcp(node,app,server.origin,'generate_image',{...input,requestId:randomUUID()})[0].text);
+    for(let i=0;i<200;i++){
+      const v=await (await server.api('jobs/'+second.jobId)).json();
+      if(v.status==='ready'){assert.equal(v.model,other);break}
+      assert.ok(i<199&&!['failed','unknown'].includes(v.status),v.error);
+      await delay(100);
+    }
     await appendFile(join(temp,'requests.log'),'offmarket\n');
     const unavailable=await (await server.api('account/test','POST')).json();
-    assert.ok(!unavailable.usable&&!unavailable.editable&&unavailable.warning);
+    assert.ok(!unavailable.usable&&unavailable.editable&&unavailable.warning);
     await assert.rejects(server.api('jobs','POST',{...input,requestId:randomUUID()}),/409/);
     assert.equal((await (await server.api('account','DELETE')).json()).configured,false);
     canRemove=false;
-    assert.equal((await readFile(join(temp,'requests.log'),'utf8')).trim(),'models\nmodels\ngeneration\nedit\noffmarket\nmodels');
+    assert.equal((await readFile(join(temp,'requests.log'),'utf8')).trim(),'models\nmodels\ngeneration\nmodels\nedit\ngeneration\noffmarket\nmodels');
     console.log(JSON.stringify({passed:true,platform:process.platform,arch:process.arch,build:source?'source':'installed',
-      credential:'native write, restart, authenticated read, delete',provider:'local fixture',numberOfGenerations:1,edits:1,
+      credential:'native write, restart, authenticated read, delete',provider:'local fixture',numberOfGenerations:2,defaultModel:model,manualModel:other,edits:1,
       mcp:'stdio discovery, submission and image result',previewBytes:bytes.length}));
   } finally {
     try {

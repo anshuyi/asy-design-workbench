@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       darwin_arm64_sha256:
-        description: SHA-256 of the v1.3.0 Apple Silicon archive
+        description: SHA-256 of the v1.3.1 Apple Silicon archive
         required: true
         type: string
       darwin_x64_sha256:
-        description: SHA-256 of the v1.3.0 Intel archive
+        description: SHA-256 of the v1.3.1 Intel archive
         required: true
         type: string
 
@@ -25,11 +25,11 @@ jobs:
           - runner: macos-15
             arch: arm64
             machine: arm64
-            prior_sha256: 51933f33217044a50286570a67a891b3e52627d4e3620a03cc9641ca1da733cc
+            prior_sha256: bcc21a5a3071f9aaebe5902aaeacd6b0c152dd48da1ccf1cac21d24cddb45b2e
           - runner: macos-15-intel
             arch: x64
             machine: x86_64
-            prior_sha256: 745dcb3ceb6051d6d7c6b8c8ee145662dc3f82ffe18d8cbd7740e7c5f9327aa6
+            prior_sha256: 95cc59821e04f563c01cfc2dcc6547a0e835aa6b6ad0146c4aae25166ae55c15
     runs-on: ${{ matrix.runner }}
     env:
       TARGET_ARCH: ${{ matrix.arch }}
@@ -46,10 +46,10 @@ jobs:
           sw_vers
           uname -m
           cd "$RUNNER_TEMP"
-          for rc in 1.2.0-rc4 1.3.0; do
+          for rc in 1.3.0 1.3.1; do
             archive="asy-design-workbench-$rc-darwin-$TARGET_ARCH.zip"
             expected="$PRIOR_DIGEST"
-            if [[ "$rc" == 1.3.0 ]]; then
+            if [[ "$rc" == 1.3.1 ]]; then
               expected="$ARM_DIGEST"
               if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_DIGEST"; fi
             fi
