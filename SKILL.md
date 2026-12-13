@@ -23,15 +23,17 @@ WorkBuddy 安装会注册本地连接器及 Skill，自定义目录可用 `-Work
 
 ## 公开下载
 
-当前版本为 v1.3.0。安装前按操作系统与本机芯片选一个文件，下载到新的临时目录，校验 SHA-256，再完整解压。Windows 用户请让解压根目录的绝对路径短于 100 字符。不要在旧解压目录里覆盖文件。
+当前版本为 v1.3.1。安装前按操作系统与本机芯片选一个文件，下载到新的临时目录，校验 SHA-256，再完整解压。Windows 用户请让解压根目录的绝对路径短于 100 字符。不要在旧解压目录里覆盖文件。
 
 | 平台 | 文件 | SHA-256 |
 | --- | --- | --- |
-| win32-x64 | [asy-design-workbench-1.3.0-win32-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.3.0/asy-design-workbench-1.3.0-win32-x64.zip) | `9599db08b3cc758f30d681dbfa76f86e65ccafb65e14200581b41d24bda42d4c` |
-| darwin-arm64 | [asy-design-workbench-1.3.0-darwin-arm64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.3.0/asy-design-workbench-1.3.0-darwin-arm64.zip) | `bcc21a5a3071f9aaebe5902aaeacd6b0c152dd48da1ccf1cac21d24cddb45b2e` |
-| darwin-x64 | [asy-design-workbench-1.3.0-darwin-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.3.0/asy-design-workbench-1.3.0-darwin-x64.zip) | `95cc59821e04f563c01cfc2dcc6547a0e835aa6b6ad0146c4aae25166ae55c15` |
+| win32-x64 | [asy-design-workbench-1.3.1-win32-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.3.1/asy-design-workbench-1.3.1-win32-x64.zip) | `f1d1c42ae8d37e6d0a8248e61aefde5f61c465207df506546d91ceae73c32144` |
+| darwin-arm64 | [asy-design-workbench-1.3.1-darwin-arm64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.3.1/asy-design-workbench-1.3.1-darwin-arm64.zip) | `f2a5fc87761c544d3b907af7bb501157711aaab56c589b881fbeeb7675db829d` |
+| darwin-x64 | [asy-design-workbench-1.3.1-darwin-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v1.3.1/asy-design-workbench-1.3.1-darwin-x64.zip) | `82567967bdbc12d507f12dbc274fa66a4ad51e1e0317c51c6560b8b9093d7b51` |
 
 ## 配置与使用
+
+首次配置默认文生图型号为 gpt-image-2.5-flare。检查密钥权限时应确认可用列表包含该编号。原设置会在升级和更换密钥时保留。如需改回 2.5 Flare，在「模型与账户」中选择并保存。不要主动覆盖学员已保存的选项。2.6 Flare 可在具备权限时手动选择。
 
 1. 只在用户本机的隐藏输入终端或「模型与账户」填写密钥。点击「刷新模型并检查连接」可重新查询账号权限，不发图片请求。
 2. 原默认模型不可用时，请用户在「模型与账户」选择兼容型号并保存。未验证型号只展示，不调用。若没有适配的型号，请检查账户分组或等待兼容更新。
