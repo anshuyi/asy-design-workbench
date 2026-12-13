@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       darwin_arm64_sha256:
-        description: SHA-256 of the v1.3.1 Apple Silicon archive
+        description: SHA-256 of the v1.4.0 Apple Silicon archive
         required: true
         type: string
       darwin_x64_sha256:
-        description: SHA-256 of the v1.3.1 Intel archive
+        description: SHA-256 of the v1.4.0 Intel archive
         required: true
         type: string
 
@@ -25,11 +25,11 @@ jobs:
           - runner: macos-15
             arch: arm64
             machine: arm64
-            prior_sha256: bcc21a5a3071f9aaebe5902aaeacd6b0c152dd48da1ccf1cac21d24cddb45b2e
+            prior_sha256: f2a5fc87761c544d3b907af7bb501157711aaab56c589b881fbeeb7675db829d
           - runner: macos-15-intel
             arch: x64
             machine: x86_64
-            prior_sha256: 95cc59821e04f563c01cfc2dcc6547a0e835aa6b6ad0146c4aae25166ae55c15
+            prior_sha256: 82567967bdbc12d507f12dbc274fa66a4ad51e1e0317c51c6560b8b9093d7b51
     runs-on: ${{ matrix.runner }}
     env:
       TARGET_ARCH: ${{ matrix.arch }}
@@ -46,10 +46,10 @@ jobs:
           sw_vers
           uname -m
           cd "$RUNNER_TEMP"
-          for rc in 1.3.0 1.3.1; do
+          for rc in 1.3.1 1.4.0; do
             archive="asy-design-workbench-$rc-darwin-$TARGET_ARCH.zip"
             expected="$PRIOR_DIGEST"
-            if [[ "$rc" == 1.3.1 ]]; then
+            if [[ "$rc" == 1.4.0 ]]; then
               expected="$ARM_DIGEST"
               if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_DIGEST"; fi
             fi
@@ -62,7 +62,7 @@ jobs:
           for script in verify-terminal.py verify-installed-generation.mjs; do
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$script" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/scripts/$script"
           done
-      - name: Upgrade, check the Terminal and hidden input, then test native credentials and image generation
+      - name: Check web onboarding, manual fallback, native credentials, image generation and PSD import
         shell: bash
         run: |
           set -euo pipefail

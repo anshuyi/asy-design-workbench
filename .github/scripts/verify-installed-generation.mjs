@@ -67,7 +67,7 @@ async function launch(node, entry, temp, keyDigest) {
   }
   const child = spawn(node, ['--import', import.meta.url, entry], {
     cwd:temp, windowsHide:true, stdio:['ignore','ignore','pipe'],
-    env:{...env, TEMP:temp, TMP:temp, TMPDIR:temp, WORKBENCH_ROOT:temp, WORKBENCH_DATA:join(temp,'data'),
+    env:{...env, PHOTOCRAFT_CLI:join(dirname(dirname(dirname(entry))),'runtime','photocraft',process.platform==='win32'?'photocraft-cli.exe':'photocraft-cli'), TEMP:temp, TMP:temp, TMPDIR:temp, WORKBENCH_ROOT:temp, WORKBENCH_DATA:join(temp,'data'),
       DESIGN_PORT:String(port), ASY_NATIVE_SMOKE_CHILD:'1', ASY_SMOKE_DIGEST:keyDigest,
       ASY_SMOKE_CALLS:join(temp,'requests.log'), ASY_SMOKE_ENTRY:entry},
   });
@@ -106,7 +106,8 @@ async function launch(node, entry, temp, keyDigest) {
       assert.ok(r.ok, method+' '+path+' failed with '+r.status);
       return r;
     };
-    return {api,stop,origin};
+    const local=(path,options={})=>fetch(origin+'/design/api/'+path,{...options,headers:{...headers,...options.headers},signal:AbortSignal.timeout(15000)});
+    return {local,api,stop,origin};
   } catch(error) { await stop();throw error; }
 }
 
@@ -175,6 +176,28 @@ async function verify() {
     const bytes=Buffer.from(await preview.arrayBuffer());
     assert.match(preview.headers.get('content-type')||'',/^image\//);
     assert.ok(bytes.length>100);
+    assert.equal((await (await server.api('requests/'+input.requestId)).json()).jobId,job.jobId);
+    const doc=await (await server.local('artworks/'+result.artworkId)).json();
+    assert.ok(doc.versions[0].label.includes(model));
+    const upload='artworks/import?title=test&kind=image&requestId='+randomUUID();
+    const binary={method:'POST',headers:{'Content-Type':'application/octet-stream'},body:bytes};
+    const imported=await server.local(upload,binary);
+    assert.equal(imported.status,201);
+    const localDoc=await imported.json();
+    assert.equal((await (await server.local(upload,binary)).json()).artworkId,localDoc.artworkId);
+    assert.equal((await server.local(upload.replace('kind=image','kind=psd'),binary)).status,400);
+    const editLocal=await server.local('artworks/'+localDoc.artworkId+'/edit-image',{method:'POST',body:JSON.stringify({baseVersion:1})});
+    assert.ok(editLocal.ok);
+    const layered=await editLocal.json();
+    const psd=await server.local('artworks/'+layered.artworkId+'/versions/'+layered.version+'/psd');
+    assert.equal(psd.status,200);
+    const raw=Buffer.from(await psd.arrayBuffer());
+    assert.equal(raw.toString('ascii',0,4),'8BPS');
+    const opened=await server.local('artworks/import?title=psd&kind=psd&requestId='+randomUUID(),{...binary,body:raw});
+    assert.ok(opened.ok);
+    const restored=await opened.json();
+    assert.ok(restored.editorUrl.includes(restored.artworkId));
+    assert.deepEqual(Buffer.from(await (await server.local('artworks/'+restored.artworkId+'/versions/1/psd')).arrayBuffer()),raw);
     const content=callMcp(node,app,server.origin,'get_image_job',{jobId:job.jobId});
     assert.equal(JSON.parse(content[0].text).artworkId,result.artworkId);
     const image=content.find(block=>block.type==='image' && block.mimeType==='image/png');
@@ -233,3 +256,4 @@ async function verify() {
 
 if (process.env.ASY_NATIVE_SMOKE_CHILD === '1') mockProvider();
 else await verify();
+

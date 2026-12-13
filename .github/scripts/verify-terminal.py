@@ -1,4 +1,4 @@
-"""Installed-package terminal acceptance. Only runs on a disposable macOS Actions runner."""
+"""Installed-package browser onboarding and manual terminal fallback. Only runs on a disposable macOS Actions runner."""
 import errno
 import hashlib
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 import pty
 import secrets
 import select
-import signal
+
 import subprocess
 import sys
 import termios
@@ -29,26 +29,6 @@ def install(temp, candidate, flags, env=None):
     assert Path(result['connector']['configFile']).is_file()
     assert result['kitVersion'] == candidate
     return result
-
-
-def terminal_wizard_pid(script, studio):
-    """A visible-launch request must produce a wizard on a TTY owned by Terminal.app."""
-    end = time.monotonic() + 40
-    while time.monotonic() < end:
-        rows = {}
-        for line in run(['/bin/ps', '-axww', '-o', 'pid=,ppid=,tty=,command=']).splitlines():
-            parts = line.strip().split(None, 3)
-            if len(parts) == 4:
-                rows[int(parts[0])] = (int(parts[1]), parts[2], parts[3])
-        for pid, (ppid, tty, command) in rows.items():
-            if tty.startswith('?') or not command.endswith(str(script) + ' ' + studio):
-                continue
-            while ppid in rows and ppid > 1:
-                ppid, _, cmd = rows[ppid]
-                if '/Terminal.app/' in cmd:
-                    return pid
-        time.sleep(0.35)
-    raise RuntimeError('LaunchServices accepted the file, but no wizard on a Terminal.app TTY was observed')
 
 
 def exercise_prompt(launcher, invalid, valid, log):
@@ -106,11 +86,11 @@ def main(temp):
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'darwin'
     assert temp == Path(os.environ['RUNNER_TEMP']).resolve()
     root = temp / 'wb app'
-    prior = install(temp, '1.3.0', ['--no-start'])
+    prior = install(temp, '1.3.1', ['--no-start'])
     prior_release = (root / 'current-release').read_text().strip()
     sentinel = root / 'data/test-upgrade.txt'
     sentinel.parent.mkdir(exist_ok=True)
-    sentinel.write_text('1.3.0 user data')
+    sentinel.write_text('1.3.1 user data')
     valid = 'test-' + secrets.token_hex(32)
     invalid = 'rejected-' + secrets.token_hex(32)
     log = temp / 'terminal-model-calls.txt'
@@ -134,8 +114,8 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
 ''')
     env = dict(os.environ, NODE_OPTIONS='--import=' + hook.as_uri(),
                ASY_CI_CALLS=str(log), ASY_CI_DIGEST=hashlib.sha256(valid.encode()).hexdigest())
-    current = install(temp, '1.3.1', [], env)
-    assert sentinel.read_text() == '1.3.0 user data'
+    current = install(temp, '1.4.0', [], env)
+    assert sentinel.read_text() == '1.3.1 user data'
     release_name = (root / 'current-release').read_text().strip()
     assert release_name != prior_release
     assert prior['runner'] == current['runner']
@@ -149,28 +129,21 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
     launcher = Path(current['onboarding']['launcher'])
     assert launcher.is_file() and os.access(launcher, os.X_OK)
     try:
-        gui = subprocess.run(['/bin/launchctl', 'print', 'gui/' + str(os.getuid())],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-        if current['onboarding']['state'] == 'opened':
-            pid = terminal_wizard_pid(wizard, studio)
-            os.kill(pid, signal.SIGTERM)
-            print('Terminal.app launched the installed account wizard on its own TTY.', flush=True)
-        elif current['onboarding']['state'] == 'manual' and not gui:
-            print('Runner has no GUI session. The manual launcher is being exercised on a PTY.', flush=True)
-        else:
-            raise RuntimeError('A first installation with a desktop must open the account terminal.')
-        assert not log.exists(), 'Launching the wizard made a provider request before the user entered a key'
+        assert current['onboarding']['state'] in ('web','manual')
+        assert 'id="connect"' in html and 'id="keyForm"' in html and 'id="creator"' in html
+        assert not log.exists(), 'Opening the workbench made a provider request before the user entered a key'
         exercise_prompt(launcher, invalid, valid, log)
         status = run([release / 'runtime/node/bin/node', wizard, '--status', studio])
         assert status == 'configured'
-        restored = install(temp, '1.3.1', [], env)
+        restored = install(temp, '1.4.0', [], env)
         assert restored['onboarding']['state'] == 'configured'
         assert restored['onboarding']['launcher'] == str(launcher)
         assert log.read_text().splitlines() == ['rejected', 'accepted']
-        print('1.3.0 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
+        print('1.3.1 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
     finally:
         run(['/bin/bash', current['runner'], 'stop'])
 
 
 if __name__ == '__main__':
     main(Path(sys.argv[1]).resolve())
+
