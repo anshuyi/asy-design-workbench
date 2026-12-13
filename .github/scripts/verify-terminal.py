@@ -131,6 +131,9 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
     try:
         assert current['onboarding']['state'] in ('web','manual')
         assert 'id="connect"' in html and 'id="keyForm"' in html and 'id="creator"' in html
+        assert 'id="layerList"' in html and '分层预览' in html
+        with urlopen(studio.replace('/design/studio','/design/workbench/view-model.js'), timeout=10) as worker:
+            assert 'agPsd.readPsd' in worker.read().decode('utf-8')
         assert '安十一 出品' in html and 'id="ip-art"' in html and 'data:image/png;base64,' in html
         assert 'AI设计大师 1.4.1' in html and 'class="portrait"' in html
         with urlopen(studio.replace('/design/studio','/design/workbench/style.css'), timeout=10) as css:
