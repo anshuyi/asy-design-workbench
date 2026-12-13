@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       darwin_arm64_sha256:
-        description: SHA-256 of the v1.2.0-rc4 Apple Silicon archive
+        description: SHA-256 of the v1.3.0 Apple Silicon archive
         required: true
         type: string
       darwin_x64_sha256:
-        description: SHA-256 of the v1.2.0-rc4 Intel archive
+        description: SHA-256 of the v1.3.0 Intel archive
         required: true
         type: string
 
@@ -25,11 +25,11 @@ jobs:
           - runner: macos-15
             arch: arm64
             machine: arm64
-            prior_sha256: 803e000e165c19bf1cc67f520225917c196096d38c6bdccd2eae10a3047da341
+            prior_sha256: 51933f33217044a50286570a67a891b3e52627d4e3620a03cc9641ca1da733cc
           - runner: macos-15-intel
             arch: x64
             machine: x86_64
-            prior_sha256: fa9b5bec85d88f693c2cb7872031c5178258fcb50477f708a97fde9055bfd362
+            prior_sha256: 745dcb3ceb6051d6d7c6b8c8ee145662dc3f82ffe18d8cbd7740e7c5f9327aa6
     runs-on: ${{ matrix.runner }}
     env:
       TARGET_ARCH: ${{ matrix.arch }}
@@ -46,15 +46,15 @@ jobs:
           sw_vers
           uname -m
           cd "$RUNNER_TEMP"
-          for rc in rc3 rc4; do
-            archive="asy-design-workbench-1.2.0-$rc-darwin-$TARGET_ARCH.zip"
+          for rc in 1.2.0-rc4 1.3.0; do
+            archive="asy-design-workbench-$rc-darwin-$TARGET_ARCH.zip"
             expected="$PRIOR_DIGEST"
-            if [[ "$rc" == rc4 ]]; then
+            if [[ "$rc" == 1.3.0 ]]; then
               expected="$ARM_DIGEST"
               if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_DIGEST"; fi
             fi
             [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
-            curl -fsSL --retry 3 -o "$archive" "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.2.0-$rc/$archive"
+            curl -fsSL --retry 3 -o "$archive" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$rc/$archive"
             printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 -c -
             mkdir "$RUNNER_TEMP/wb-$rc"
             ditto -x -k "$archive" "$RUNNER_TEMP/wb-$rc"

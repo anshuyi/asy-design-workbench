@@ -27,7 +27,7 @@ def install(temp, candidate, flags, env=None):
     result = json.loads(run(cmd, env=env, stdin=subprocess.DEVNULL, timeout=420))
     assert result['localToolsReady'] and result['connector']['registered']
     assert Path(result['connector']['configFile']).is_file()
-    assert result['kitVersion'] == '1.2.0-' + candidate
+    assert result['kitVersion'] == candidate
     return result
 
 
@@ -105,7 +105,7 @@ def main(temp):
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'darwin'
     assert temp == Path(os.environ['RUNNER_TEMP']).resolve()
     root = temp / 'wb app'
-    prior = install(temp, 'rc3', ['--no-start'])
+    prior = install(temp, '1.2.0-rc4', ['--no-start'])
     prior_release = (root / 'current-release').read_text().strip()
     sentinel = root / 'data/test-upgrade.txt'
     sentinel.parent.mkdir(exist_ok=True)
@@ -133,7 +133,7 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
 ''')
     env = dict(os.environ, NODE_OPTIONS='--import=' + hook.as_uri(),
                ASY_CI_CALLS=str(log), ASY_CI_DIGEST=hashlib.sha256(valid.encode()).hexdigest())
-    current = install(temp, 'rc4', [], env)
+    current = install(temp, '1.3.0', [], env)
     assert sentinel.read_text() == 'RC3 user data'
     release_name = (root / 'current-release').read_text().strip()
     assert release_name != prior_release
@@ -162,11 +162,11 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
         exercise_prompt(launcher, invalid, valid, log)
         status = run([release / 'runtime/node/bin/node', wizard, '--status', studio])
         assert status == 'configured'
-        restored = install(temp, 'rc4', [], env)
+        restored = install(temp, '1.3.0', [], env)
         assert restored['onboarding']['state'] == 'configured'
         assert restored['onboarding']['launcher'] == str(launcher)
         assert log.read_text().splitlines() == ['rejected', 'accepted']
-        print('RC3 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
+        print('RC4 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
     finally:
         run(['/bin/bash', current['runner'], 'stop'])
 

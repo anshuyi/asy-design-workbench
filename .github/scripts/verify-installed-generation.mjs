@@ -26,7 +26,15 @@ function mockProvider() {
     const url = String(input);
     if (url === 'https://code.heihuzi.ai/v1/models' && (options.method || 'GET') === 'GET') {
       await appendFile(process.env.ASY_SMOKE_CALLS, 'models\n');
-      return Response.json({data:[{id:model}]});
+      const off=(await readFile(process.env.ASY_SMOKE_CALLS,'utf8')).includes('offmarket');
+      return Response.json({data:[{id:model},{id:'gpt-image-future'},{id:'chat-only'},...off?[]:[{id:'gpt-image-2.5-flare'}]]});
+    }
+    if(url==='https://code.heihuzi.ai/v1/images/edits' && options.method==='POST'){
+      const request=JSON.parse(options.body);
+      assert.equal(request.model,'gpt-image-2.5-flare');
+      assert.match(request.images[0].image_url,/^data:image\/png;base64,iVBOR/);
+      await appendFile(process.env.ASY_SMOKE_CALLS,'edit\n');
+      return Response.json({data:[{b64_json:request.images[0].image_url.split(',')[1]}]});
     }
     if (url === 'https://code.heihuzi.ai/v1/images/generations' && options.method === 'POST') {
       const request = JSON.parse(options.body);
@@ -136,12 +144,20 @@ async function verify() {
   let server, canRemove = false;
   try {
     server = await launch(node,entry,temp,digest(key));
-    assert.deepEqual(await (await server.api('account')).json(),{configured:false,model});
+    assert.equal((await (await server.api('account')).json()).configured,false);
     canRemove = true;
-    assert.deepEqual(await (await server.api('account','PUT',{key})).json(),{configured:true,model});
+    const initial=await (await server.api('account','PUT',{key})).json();
+    assert.ok(initial.configured && initial.usable && initial.model===model);
+    assert.ok(!JSON.stringify(initial).includes(key));
+    assert.equal(initial.models.length,3);
+    assert.deepEqual(initial.models.find(m=>m.id==='gpt-image-future').modes,[]);
     await server.stop();server=undefined;
     server=await launch(node,entry,temp,digest(key));
-    assert.deepEqual(await (await server.api('account/test','POST')).json(),{configured:true,model});
+    const checked=await (await server.api('account/test','POST')).json();
+    assert.equal(checked.model,model);
+    const other='gpt-image-2.5-flare';
+    await assert.rejects(server.api('models','PUT',{model:'gpt-image-future',editModel:'',revision:checked.revision}),/409/);
+    await assert.rejects(server.api('models','PUT',{model,editModel:model,revision:checked.revision}),/409/);
     const input = {requestId:randomUUID(),prompt:'原生安装包验收',size:'1024x1024'};
     const job = JSON.parse(callMcp(node,app,server.origin,'generate_image',input)[0].text);
     const replay = await (await server.api('jobs','POST',input)).json();
@@ -163,11 +179,31 @@ async function verify() {
     const image=content.find(block=>block.type==='image' && block.mimeType==='image/png');
     assert.ok(image,'A successful MCP job must return standard image content');
     assert.deepEqual(Buffer.from(image.data,'base64'),bytes);
-    assert.deepEqual(await (await server.api('account','DELETE')).json(),{configured:false,model});
+    const chosen=await (await server.api('models','PUT',{model:other,editModel:other,revision:checked.revision})).json();
+    assert.ok(chosen.editable);
+    await server.stop();server=undefined;
+    server=await launch(node,entry,temp,digest(key));
+    const saved=await (await server.api('account')).json();
+    assert.equal(saved.model,other);
+    assert.equal(saved.editModel,other);
+    assert.equal((await (await server.api('jobs','POST',input)).json()).jobId,job.jobId);
+    await assert.rejects(server.api('jobs','POST',{...input,requestId:randomUUID(),expectedModel:model}),/409/);
+    const edit=JSON.parse(callMcp(node,app,server.origin,'generate_image',{...input,requestId:randomUUID(),source:{id:result.artworkId,version:1}})[0].text);
+    for(let i=0;i<200;i++){
+      const value=await (await server.api('jobs/'+edit.jobId)).json();
+      if(value.status==='ready'){assert.notEqual(value.artworkId,result.artworkId);break}
+      assert.ok(i<199&&!['failed','unknown'].includes(value.status),value.error);
+      await delay(100);
+    }
+    await appendFile(join(temp,'requests.log'),'offmarket\n');
+    const unavailable=await (await server.api('account/test','POST')).json();
+    assert.ok(!unavailable.usable&&!unavailable.editable&&unavailable.warning);
+    await assert.rejects(server.api('jobs','POST',{...input,requestId:randomUUID()}),/409/);
+    assert.equal((await (await server.api('account','DELETE')).json()).configured,false);
     canRemove=false;
-    assert.equal((await readFile(join(temp,'requests.log'),'utf8')).trim(),'models\nmodels\ngeneration');
+    assert.equal((await readFile(join(temp,'requests.log'),'utf8')).trim(),'models\nmodels\ngeneration\nedit\noffmarket\nmodels');
     console.log(JSON.stringify({passed:true,platform:process.platform,arch:process.arch,build:source?'source':'installed',
-      credential:'native write, restart, authenticated read, delete',provider:'local fixture',numberOfGenerations:1,
+      credential:'native write, restart, authenticated read, delete',provider:'local fixture',numberOfGenerations:1,edits:1,
       mcp:'stdio discovery, submission and image result',previewBytes:bytes.length}));
   } finally {
     try {
