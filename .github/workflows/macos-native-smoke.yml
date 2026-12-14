@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       darwin_arm64_sha256:
-        description: SHA-256 of the v1.4.1 Apple Silicon archive
+        description: SHA-256 of the v1.6.0 Apple Silicon archive
         required: true
         type: string
       darwin_x64_sha256:
-        description: SHA-256 of the v1.4.1 Intel archive
+        description: SHA-256 of the v1.6.0 Intel archive
         required: true
         type: string
 
@@ -25,11 +25,11 @@ jobs:
           - runner: macos-15
             arch: arm64
             machine: arm64
-            prior_sha256: 606b1618be697388fd6a88381ae35c28729590ada4757d4ad23fc65c4118ddf2
+            prior_sha256: 874b4d5ab950096a88b7e7dd7217fb5196edd1f83f593260ada30376caa89878
           - runner: macos-15-intel
             arch: x64
             machine: x86_64
-            prior_sha256: 2f265eb2394be0cee8cffd8347ff8befc3049fb93d92b289bed5700d3ef93742
+            prior_sha256: f70d5d0ac760aa06c662461883d2cd6f64b61624e74cbc4b4117d13c475153ce
     runs-on: ${{ matrix.runner }}
     env:
       TARGET_ARCH: ${{ matrix.arch }}
@@ -46,21 +46,21 @@ jobs:
           sw_vers
           uname -m
           cd "$RUNNER_TEMP"
-          for rc in 1.4.0 1.4.1; do
+          for rc in 1.4.1 1.6.0; do
             archive="asy-design-workbench-$rc-darwin-$TARGET_ARCH.zip"
             expected="$PRIOR_DIGEST"
-            if [[ "$rc" == 1.4.1 ]]; then
+            if [[ "$rc" == 1.6.0 ]]; then
               expected="$ARM_DIGEST"
               if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_DIGEST"; fi
             fi
             [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
-            curl -fsSL --retry 3 -o "$archive" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$rc/$archive"
+            curl -fsSL --retry 4 --retry-all-errors -o "$archive" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$rc/$archive"
             printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 -c -
             mkdir "$RUNNER_TEMP/wb-$rc"
             ditto -x -k "$archive" "$RUNNER_TEMP/wb-$rc"
           done
           for script in verify-terminal.py verify-installed-generation.mjs; do
-            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$script" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/scripts/$script"
+            curl -fsSL --retry 4 --retry-all-errors -o "$RUNNER_TEMP/$script" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/scripts/$script"
           done
       - name: Check web onboarding, manual fallback, native credentials, image generation and PSD import
         shell: bash
@@ -93,3 +93,12 @@ jobs:
           [[ "$("$node" -p process.arch)" == "$TARGET_ARCH" ]]
           /bin/bash "$RUNNER_TEMP/wb skills/设计工作台/run.sh" doctor
           "$node" "$RUNNER_TEMP/verify-installed-generation.mjs" "$release"
+
+          cd "$RUNNER_TEMP"
+          mkdir -p qa
+          for filename in sync.mjs service.mjs mock.mjs lab.mjs package.json package-lock.json; do
+            curl -fsSL --retry 4 --retry-all-errors -o "qa/$filename" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/scripts/qa/$filename"
+          done
+          npm ci --prefix qa --ignore-scripts --no-audit --no-fund
+          "$node" qa/service.mjs "$release"
+          "$node" qa/sync.mjs "$release"
