@@ -125,7 +125,7 @@ function callMcp(node,app,origin,name,args) {
   assert.equal(client.status,0,'The installed stdio MCP adapter should exit normally');
   const messages=client.stdout.trim().split(/\r?\n/).map(line=>JSON.parse(line));
   assert.equal(messages[0].result.protocolVersion,'2025-06-18');
-  assert.deepEqual(messages[1].result.tools.map(tool=>tool.name).sort(),['generate_image','get_image_job']);
+  assert.deepEqual(messages[1].result.tools.map(tool=>tool.name).sort(),['generate_image','get_image_job','long_poster']);
   assert.ok(!messages[2].result.isError,'The installed MCP operation should succeed');
   return messages[2].result.content;
 }

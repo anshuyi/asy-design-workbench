@@ -11,6 +11,9 @@ globalThis.fetch=async(url,opts={})=>{
  }
  if(!/\/images\/(edits|generations)$/.test(url))throw Error('not mocked');
  const body=JSON.parse(opts.body), [width,height]=body.size.split('x').map(Number);
+ if(String(url).endsWith('/edits')&&!body.images?.[0]?.image_url.startsWith('data:image/png;base64,'))return new Response(null,{status:400});
+ if(body.prompt.includes('MOCK_NO_FUNDS'))return new Response(null,{status:402});
+ if(body.prompt.includes('MOCK_UNKNOWN'))throw Error('Offline after submit');
  appendFileSync(process.env.WORKBENCH_DATA+'/calls.txt',body.model+'\n');
  const png=await sharp({create:{width,height,channels:3,background:'#e5c67b'}}).png().toBuffer();
  return Response.json({data:[{b64_json:png.toString('base64')}]})

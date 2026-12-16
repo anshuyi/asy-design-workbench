@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       darwin_arm64_sha256:
-        description: SHA-256 of the v1.6.0 Apple Silicon archive
+        description: SHA-256 of the v1.7.0 Apple Silicon archive
         required: true
         type: string
       darwin_x64_sha256:
-        description: SHA-256 of the v1.6.0 Intel archive
+        description: SHA-256 of the v1.7.0 Intel archive
         required: true
         type: string
 
@@ -25,11 +25,11 @@ jobs:
           - runner: macos-15
             arch: arm64
             machine: arm64
-            prior_sha256: 874b4d5ab950096a88b7e7dd7217fb5196edd1f83f593260ada30376caa89878
+            prior_sha256: e2c07c26130c528595d61bd55e101206d81229f1e5d4a66419a576950e456c3a
           - runner: macos-15-intel
             arch: x64
             machine: x86_64
-            prior_sha256: f70d5d0ac760aa06c662461883d2cd6f64b61624e74cbc4b4117d13c475153ce
+            prior_sha256: bdd49416f16e21a4ff43936f3e6c9d57aaba5545d447fd1a4d5f131d650c09cd
     runs-on: ${{ matrix.runner }}
     env:
       TARGET_ARCH: ${{ matrix.arch }}
@@ -46,10 +46,10 @@ jobs:
           sw_vers
           uname -m
           cd "$RUNNER_TEMP"
-          for rc in 1.4.1 1.6.0; do
+          for rc in 1.6.0 1.7.0; do
             archive="asy-design-workbench-$rc-darwin-$TARGET_ARCH.zip"
             expected="$PRIOR_DIGEST"
-            if [[ "$rc" == 1.6.0 ]]; then
+            if [[ "$rc" == 1.7.0 ]]; then
               expected="$ARM_DIGEST"
               if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_DIGEST"; fi
             fi
@@ -96,9 +96,12 @@ jobs:
 
           cd "$RUNNER_TEMP"
           mkdir -p qa
-          for filename in sync.mjs service.mjs mock.mjs lab.mjs package.json package-lock.json; do
+          for filename in posters.mjs ui.mjs sync.mjs service.mjs mock.mjs lab.mjs package.json package-lock.json; do
             curl -fsSL --retry 4 --retry-all-errors -o "qa/$filename" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/scripts/qa/$filename"
           done
           npm ci --prefix qa --ignore-scripts --no-audit --no-fund
           "$node" qa/service.mjs "$release"
           "$node" qa/sync.mjs "$release"
+          "$node" qa/ui.mjs "$release"
+          "$node" qa/posters.mjs "$release"
+          "$release/runtime/python/bin/python3" -B -X utf8 "$release/app/scripts/poster/scripts/check_package.py"
