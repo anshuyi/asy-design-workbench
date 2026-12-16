@@ -19,11 +19,11 @@ def run(cmd, **options):
     return subprocess.check_output([str(arg) for arg in cmd], text=True, **options).strip()
 
 
-def install(temp, candidate, flags, env=None):
+def install(temp, candidate, flags, env=None, label='wb'):
     kit = temp / ('wb-' + candidate) / 'codex-design-skill'
-    cmd = ['/bin/bash', kit / 'macos/bootstrap.sh', '--install-root', temp / 'wb app',
-           '--skill-root', temp / 'wb skills/设计工作台', '--client', 'WorkBuddy',
-           '--workbuddy-root', temp / 'wb buddy', *flags]
+    cmd = ['/bin/bash', kit / 'macos/bootstrap.sh', '--install-root', temp / (label+' app'),
+           '--skill-root', temp / (label+' skills/设计工作台'), '--client', 'WorkBuddy',
+           '--workbuddy-root', temp / (label+' buddy'), *flags]
     result = json.loads(run(cmd, env=env, stdin=subprocess.DEVNULL, timeout=420))
     assert result['localToolsReady'] and result['connector']['registered']
     assert Path(result['connector']['configFile']).is_file()
@@ -153,6 +153,20 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
         print('1.6.0 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
     finally:
         run(['/bin/bash', current['runner'], 'stop'])
+    for candidate, label in [('1.7.0','fresh'),('1.6.0','fallback')]:
+        standalone = install(temp, candidate, ['--no-start'], label=label)
+        other = temp / (label+' app')
+        assert other != root and standalone['runner'] != current['runner']
+        if label == 'fallback':
+            marker = other / 'data/test-upgrade.txt'
+            marker.parent.mkdir(exist_ok=True)
+            marker.write_bytes(sentinel.read_bytes())
+            assert marker.read_text() == '1.6.0 user data'
+        run(['/bin/bash', standalone['runner'], 'doctor'])
+        current_dir = other / 'releases' / (other / 'current-release').read_text().strip()
+        assert (current_dir/'app/dist/workbench-server.mjs').is_file()
+        assert (current_dir/'app/dist/posters.mjs').is_file() == (label == 'fresh')
+        print('PASS isolated',label,candidate,flush=True)
 
 
 if __name__ == '__main__':
