@@ -4,7 +4,7 @@ import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 const t=await lab(),{page:p,origin,upload,fixture}=t;
 try{
- p.setDefaultTimeout(7500);
+ p.setDefaultTimeout(22000);
  const {artworkId}=await upload(fixture());
  const at=id=>p.locator('#'+id);
  await p.goto(origin+'/design/studio');
@@ -20,6 +20,8 @@ try{
  await p.keyboard.press('Escape');await p.reload();await at('badge').filter({hasText:'绘画已连接'}).waitFor();
  await p.locator('.work').first().click();await at('aiView').waitFor({timeout:45000});await p.locator('.layerRow:enabled').first().waitFor();
  assert.ok(p.url().includes(artworkId));await p.screenshot({path:'qa/real-editor.png'});
+ await p.locator('.layerRow:enabled').first().click();await at('isolated').waitFor();await at('merge').click();
+ if(process.env.ASY_OLD_WEB==='1')assert.ok(await p.evaluate(()=>document.querySelector('dialog.compatModal')&&typeof crypto.randomUUID==='function'&&crypto.randomUUID()[14]==='4'));
  for(const name of ['guide','setup']){
   await at(name==='guide'?'help':'account').click();
   const f=p.frameLocator('#settingsFrame');await f.locator('#'+name).waitFor();

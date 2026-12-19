@@ -40,3 +40,4 @@ try{
  assert.equal(JSON.parse(result.content[0].text).source,'api');
  assert.deepEqual(t.errors,[]);console.log('PASS home, responsive, draft reload, local upload, seam, save, open, download, WorkBuddy MCP')
 }finally{await t.close()}
+

@@ -7,7 +7,7 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {createHash,randomUUID} from 'node:crypto';
 export async function lab(){
  const dir=resolve(process.argv[2]),app=join(dir,'app'),entry=join(app,'dist/workbench-server.mjs'),data=mkdtempSync(resolve('qa/test-'));
- const win=process.platform==='win32',node=join(dir,'runtime/node',win?'node.exe':'bin/node'),bridge=join(app,'scripts/workbench-bridge.mjs');
+ const win=process.platform==='win32',node=process.env.ASY_QA_NODE||join(dir,'runtime/node',win?'node.exe':'bin/node'),bridge=join(app,'scripts/workbench-bridge.mjs');
  const port=30000+Math.floor(Math.random()*8000),origin='http://127.0.0.1:'+port;
  const child=spawn(node,['--import',new URL('mock.mjs',import.meta.url).href,entry],{windowsHide:true,stdio:['ignore','pipe','inherit'],cwd:data,env:{...process.env,PHOTOCRAFT_CLI:join(dir,'runtime/photocraft',win?'photocraft-cli.exe':'photocraft-cli'),WORKBENCH_DATA:data,WORKBENCH_ROOT:process.env.LAB_DEV?resolve('qa/dev'):app,DESIGN_PORT:String(port)}});
  let browser;
@@ -15,6 +15,16 @@ export async function lab(){
  await Promise.race([new Promise((ok,fail)=>{child.stdout.once('data',ok);child.once('exit',()=>fail(Error('service exited')))}),wait(10000,null,{ref:false}).then(()=>{throw Error('Not ready')})]);
  browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:1320,height:870}}),errors=[];
+ if(process.env.ASY_OLD_WEB==='1'){
+  await page.addInitScript(()=>{
+   Object.defineProperty(HTMLDialogElement.prototype,'showModal',{value:undefined,configurable:true});
+   delete Crypto.prototype.randomUUID;delete AbortSignal.timeout;delete Array.prototype.at;delete String.prototype.at;
+   delete Object.getPrototypeOf(Uint8Array.prototype).at;delete window.OffscreenCanvas;
+  });
+  await page.route('**/design/workbench/view-model.js',async route=>{
+   const r=await route.fetch();await route.fulfill({response:r,body:'self.createImageBitmap=undefined;self.OffscreenCanvas=undefined;self.ImageData=undefined;\n'+await r.text()})
+  })
+ }
  page.on('pageerror',e=>{errors.push(e.message);console.log('ERROR',e.message)});
  page.setDefaultTimeout(35000);
  const req=createRequire(entry),sharp=req('sharp'),{writePsdBuffer,readPsd,initializeCanvas}=req('ag-psd');
