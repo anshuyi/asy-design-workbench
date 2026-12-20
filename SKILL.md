@@ -13,7 +13,9 @@ description: 制作连续长海报、文章长图与局部重做。为 WorkBuddy
 
 按文末下载表的链接只下载匹配的一份安装包。校验 SHA-256 一致后，在新目录完整解压，进入 `codex-design-skill` 目录。Windows 首选在用户 TEMP 下新建短目录。兼容测试包先执行 /bin/bash macos/bootstrap.sh --check-only，检测失败时停止安装。
 
-升级前核对原安装记录与 Skill 位置，确认所有窗口的手稿已保存，用原安装的 runner 执行 stop，备份本机作品、历史与配置，再在原位置升级。自定义路径沿用 Windows -InstallRoot、-SkillRoot 或 Mac --install-root、--skill-root。发现自定义文件或路径冲突时保留原文件，不要卸载、清空作品或另建空库冒充升级成功。
+升级前核对原安装记录与 Skill 位置，确认所有窗口的手稿已保存。通用版先核对账户状态。若显示临时连接或无法确定是否已保存，先等用户确认能取到原密钥，不要索取密钥。在此之后再用原安装的 runner 执行 stop，备份本机作品、历史与配置，再在原位置升级。自定义路径沿用 Windows -InstallRoot、-SkillRoot 或 Mac --install-root、--skill-root。发现自定义文件或路径冲突时保留原文件，不要卸载、清空作品或另建空库冒充升级成功。
+
+通用版 V2.0.1 会验证本机加密保存和回读结果。临时连接在停服后失效，升级后请用户本人在工作台重新输入一次。切勿读取密钥或代填。已保存的有效账户无需重新配置。安装后请检查账户页实际状态，临时连接不能当作已经保存。若首次保存失败，保持页面打开等自动重试，或点「重新保存到本机」。已有旧账户时由用户本人决定是否覆盖。
 
 | 当前客户端 | Windows x64 | macOS |
 | --- | --- | --- |
@@ -21,10 +23,11 @@ description: 制作连续长海报、文章长图与局部重做。为 WorkBuddy
 | Codex | `& '.\windows\bootstrap.cmd' -Client Codex` | `/bin/bash macos/bootstrap.sh --client Codex` |
 | 其他本机 MCP 客户端 | `& '.\windows\bootstrap.cmd' -Client MCP` | `/bin/bash macos/bootstrap.sh --client MCP` |
 
-检查 kitVersion 与 runtimeVersion 均为 2.0.0、localToolsReady、edition、runner 和 workbenchUrl。内嵌浏览器用 Windows -NoOnboarding 或 Mac --no-onboarding，打开返回的本机地址，确认页脚与版本一致。重复安装保留旧作品，切换客户端使用各自 runner，两个版本共用一个本地作品库。核对 Codex 的 edition 为 codex，其他客户端为 agent。若对不上，不要引导填写密钥。升级后打开作品库核对原有作品。检查期间不生成付费图片。
+检查 kitVersion 与 runtimeVersion 均为 2.0.1、localToolsReady、edition、runner 和 workbenchUrl。内嵌浏览器用 Windows -NoOnboarding 或 Mac --no-onboarding，打开返回的本机地址，确认页脚与版本一致。重复安装保留旧作品，切换客户端使用各自 runner，两个版本共用一个本地作品库。核对 Codex 的 edition 为 codex，其他客户端为 agent。若对不上，不要引导填写密钥。升级后打开作品库核对原有作品。检查期间不生成付费图片。
 
 - Codex 返回 codex 与 native。请读 skillFile，使用 run-codex.cmd 或 run-codex.sh。直接在 Codex 会话用内置工具生成，按作品编号登记。无需注册或配置第三方服务。没有内置生图能力时可以导入分段拼接、框选分层和编辑。
 - WorkBuddy 返回 agent，并检查 connector.registered 与 Skill 是否已安装。出现冲突时保留原文件，用 connector.configFile 合并指定连接器。其他本机智能体可按 MCP 配置或使用 run-agent.cmd 或 run-agent.sh。仅通用版在线生图和改图需要绘画账户，用户本人在工作台设置，切勿要求发密钥到聊天。已有有效账户沿用，故障通过账户页一键检测排查。
+
 
 ## 公开下载
 
@@ -32,8 +35,8 @@ description: 制作连续长海报、文章长图与局部重做。为 WorkBuddy
 
 | 平台 | 文件 | SHA-256 |
 | --- | --- | --- |
-| darwin-arm64-compat | [asy-design-workbench-2.0.0-darwin-arm64-compat.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.0/asy-design-workbench-2.0.0-darwin-arm64-compat.zip) | 7432f9a85ea7f730dc8bcb1fa056667a6ba9c46695c345d6b49ccae1e116304a |
-| darwin-arm64 | [asy-design-workbench-2.0.0-darwin-arm64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.0/asy-design-workbench-2.0.0-darwin-arm64.zip) | f3620c8cfb9a76a685e6aec54880c21432166e1ce4d918b988ec7b6db486d90c |
-| darwin-x64-compat | [asy-design-workbench-2.0.0-darwin-x64-compat.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.0/asy-design-workbench-2.0.0-darwin-x64-compat.zip) | 2b04ca6bc7a7ba0c0140c38b7007dab43aaa5d5a01419648602d0b2a098868f0 |
-| darwin-x64 | [asy-design-workbench-2.0.0-darwin-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.0/asy-design-workbench-2.0.0-darwin-x64.zip) | b4ff464d6fc6926e0e936d68d9c449086139f2c92bd7bab3a8d06b0feb85b00c |
-| win32-x64 | [asy-design-workbench-2.0.0-win32-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.0/asy-design-workbench-2.0.0-win32-x64.zip) | f06ed80c76b28c84eef680d77199a6eac43df065b88655a376e5ae71245b70b4 |
+| darwin-arm64-compat | [asy-design-workbench-2.0.1-darwin-arm64-compat.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.1/asy-design-workbench-2.0.1-darwin-arm64-compat.zip) | 1d1844fd6c9cfd309342a164a8a961319d99faf2a6d76ddd0c3f509a009ae2ab |
+| darwin-arm64 | [asy-design-workbench-2.0.1-darwin-arm64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.1/asy-design-workbench-2.0.1-darwin-arm64.zip) | 3e8cf2f99e061df469a04fd3b6dcd78ca9ce0b7d354a78633038d63777124ef1 |
+| darwin-x64-compat | [asy-design-workbench-2.0.1-darwin-x64-compat.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.1/asy-design-workbench-2.0.1-darwin-x64-compat.zip) | eb753d09cc1b2854bea74e488dfc66f5ffdc2dd1266b899d38ccf3eab3c107a8 |
+| darwin-x64 | [asy-design-workbench-2.0.1-darwin-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.1/asy-design-workbench-2.0.1-darwin-x64.zip) | f6bb838b8b76ac3f684d273b748f6385b2f8422cbdb4a3f08a9f4a782edaf6b0 |
+| win32-x64 | [asy-design-workbench-2.0.1-win32-x64.zip](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.0.1/asy-design-workbench-2.0.1-win32-x64.zip) | dbc91eff7212241d15680ae2fbeb60c030bc8b2ff377fc5307b3b27f39b2f869 |
