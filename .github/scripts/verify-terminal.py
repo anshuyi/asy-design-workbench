@@ -86,11 +86,11 @@ def main(temp):
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and sys.platform == 'darwin'
     assert temp == Path(os.environ['RUNNER_TEMP']).resolve()
     root = temp / 'wb app'
-    prior = install(temp, '1.7.0', ['--no-start'])
+    prior = install(temp, '1.7.2', ['--no-start'])
     prior_release = (root / 'current-release').read_text().strip()
     sentinel = root / 'data/test-upgrade.txt'
     sentinel.parent.mkdir(exist_ok=True)
-    sentinel.write_text('1.7.0 user data')
+    sentinel.write_text('1.7.2 user data')
     valid = 'test-' + secrets.token_hex(32)
     invalid = 'rejected-' + secrets.token_hex(32)
     log = temp / 'terminal-model-calls.txt'
@@ -114,11 +114,21 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
 ''')
     env = dict(os.environ, NODE_OPTIONS='--import=' + hook.as_uri(),
                ASY_CI_CALLS=str(log), ASY_CI_DIGEST=hashlib.sha256(valid.encode()).hexdigest())
-    current = install(temp, '1.7.2', [], env)
-    assert sentinel.read_text() == '1.7.0 user data'
+    current = install(temp, '2.0.0', [], env)
+    assert sentinel.read_text() == '1.7.2 user data'
     release_name = (root / 'current-release').read_text().strip()
     assert release_name != prior_release
-    assert prior['runner'] == current['runner']
+    assert Path(prior['runner']).parent == Path(current['runner']).parent
+    assert current['edition']=='agent' and Path(current['runner']).name=='run-agent.sh'
+    native = json.loads(run(['/bin/bash',temp/'wb-2.0.0/codex-design-skill/macos/bootstrap.sh',
+        '--install-root',root,'--skill-root',Path(current['runner']).parent,
+        '--client','Auto','--no-onboarding'],env=dict(env,CODEX_THREAD_ID='ci-codex'), stdin=subprocess.DEVNULL,timeout=420))
+    assert native['edition']=='codex' and native['onboarding']['state']=='native'
+    assert native['workbenchUrl']!=current['workbenchUrl']
+    with urlopen(native['workbenchUrl'],timeout=10) as response:
+        content=response.read().decode()
+        assert 'Codex 版' in content and 'keyForm' not in content and 'heihuzi' not in content
+    assert 'codex' in Path(native['runner']).name
     release = root / 'releases' / release_name
     wizard = release / 'app/scripts/workbench-account-wizard.mjs'
     studio = current['workbenchUrl']
@@ -139,21 +149,21 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
         with urlopen(studio.replace('/design/studio','/design/workbench/view-model.js'), timeout=10) as worker:
             assert 'agPsd.readPsd' in worker.read().decode('utf-8')
         assert '安十一 出品' in html and 'id="ip-art"' in html and 'data:image/png;base64,' in html
-        assert 'AI设计大师 1.7.2' in html and 'class="portrait"' in html
+        assert 'AI设计大师 2.0.0' in html and 'class="portrait"' in html
         with urlopen(studio.replace('/design/studio','/design/workbench/style.css'), timeout=10) as css:
             assert '.portrait' in css.read().decode('utf-8')
         assert not log.exists(), 'Opening the workbench made a provider request before the user entered a key'
         exercise_prompt(launcher, invalid, valid, log)
         status = run([release / 'runtime/node/bin/node', wizard, '--status', studio])
         assert status == 'configured'
-        restored = install(temp, '1.7.2', [], env)
+        restored = install(temp, '2.0.0', [], env)
         assert restored['onboarding']['state'] == 'configured'
         assert restored['onboarding']['launcher'] == str(launcher)
         assert log.read_text().splitlines() == ['rejected', 'accepted']
-        print('1.7.0 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
+        print('1.7.2 upgrade, WorkBuddy connector, hidden-input retry, native keychain and configured reinstall passed. Zero image requests.', flush=True)
     finally:
         run(['/bin/bash', current['runner'], 'stop'])
-    for candidate, label in [('1.7.2','fresh'),('1.7.0','fallback')]:
+    for candidate, label in [('2.0.0','fresh'),('1.7.2','fallback')]:
         standalone = install(temp, candidate, ['--no-start'], label=label)
         other = temp / (label+' app')
         assert other != root and standalone['runner'] != current['runner']
@@ -161,11 +171,11 @@ if (process.argv[1]?.endsWith('/dist/workbench-server.mjs')) {
             marker = other / 'data/test-upgrade.txt'
             marker.parent.mkdir(exist_ok=True)
             marker.write_bytes(sentinel.read_bytes())
-            assert marker.read_text() == '1.7.0 user data'
+            assert marker.read_text() == '1.7.2 user data'
         run(['/bin/bash', standalone['runner'], 'doctor'])
         current_dir = other / 'releases' / (other / 'current-release').read_text().strip()
         assert (current_dir/'app/dist/workbench-server.mjs').is_file()
-        assert (current_dir/'app/plugins/design-agent/web/workbench/compat.js').is_file() == (label == 'fresh')
+        assert (current_dir/'app/plugins/design-agent/web/workbench/compat.js').is_file()
         print('PASS isolated',label,candidate,flush=True)
 
 
