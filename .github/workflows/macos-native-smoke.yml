@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       darwin_arm64_sha256:
-        description: SHA-256 of the v2.0.1 Apple Silicon archive
+        description: SHA-256 of the v2.1.0 Apple Silicon archive
         required: true
         type: string
       darwin_x64_sha256:
-        description: SHA-256 of the v2.0.1 Intel archive
+        description: SHA-256 of the v2.1.0 Intel archive
         required: true
         type: string
 
@@ -34,11 +34,11 @@ jobs:
           - runner: macos-15
             arch: arm64
             machine: arm64
-            prior_sha256: 61e22e3cd41d702c44be526b6e33d9bd6c02f98641de715673f35082d86efd05
+            prior_sha256: 3e8cf2f99e061df469a04fd3b6dcd78ca9ce0b7d354a78633038d63777124ef1
           - runner: macos-15-intel
             arch: x64
             machine: x86_64
-            prior_sha256: 97190d3c443b6f6741b95caa370c2aa89e970684b78c407f68f4c9b25e387a6e
+            prior_sha256: f6bb838b8b76ac3f684d273b748f6385b2f8422cbdb4a3f08a9f4a782edaf6b0
     runs-on: ${{ matrix.runner }}
     env:
       TARGET_ARCH: ${{ matrix.arch }}
@@ -57,10 +57,10 @@ jobs:
           sw_vers
           uname -m
           cd "$RUNNER_TEMP"
-          for rc in 1.7.2 2.0.1; do
+          for rc in 2.0.1 2.1.0; do
             archive="asy-design-workbench-$rc-darwin-$TARGET_ARCH.zip"
             expected="$PRIOR_DIGEST"
-            if [[ "$rc" == 2.0.1 ]]; then
+            if [[ "$rc" == 2.1.0 ]]; then
               expected="$ARM_DIGEST"
               if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_DIGEST"; fi
             fi
@@ -70,11 +70,11 @@ jobs:
             mkdir "$RUNNER_TEMP/wb-$rc"
             ditto -x -k "$archive" "$RUNNER_TEMP/wb-$rc"
           done
-          archive="asy-design-workbench-2.0.1-darwin-$TARGET_ARCH-compat.zip"
+          archive="asy-design-workbench-2.1.0-darwin-$TARGET_ARCH-compat.zip"
           expected="$ARM_COMPAT"
           if [[ "$TARGET_ARCH" == x64 ]]; then expected="$INTEL_COMPAT"; fi
           [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
-          curl -fsSL --retry 4 --retry-all-errors -o "$archive" "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.1/$archive"
+          curl -fsSL --retry 4 --retry-all-errors -o "$archive" "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.1.0/$archive"
           printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 -c -
           ditto -x -k "$archive" "$RUNNER_TEMP/wb-compat"
           for script in verify-terminal.py verify-installed-generation.mjs; do
@@ -102,7 +102,7 @@ jobs:
           unset password
           security list-keychains -d user -s "$keychain" "${previous[@]}"
           security default-keychain -d user -s "$keychain"
-          for variant in compat 2.0.1; do
+          for variant in compat 2.1.0; do
             /bin/bash "$RUNNER_TEMP/wb-$variant/codex-design-skill/macos/bootstrap.sh" --check-only
           done
           python3 "$RUNNER_TEMP/verify-terminal.py" "$RUNNER_TEMP"
@@ -132,7 +132,7 @@ jobs:
           opts=(--no-start --client WorkBuddy --install-root "$root" --skill-root "$RUNNER_TEMP/cross skill" --workbuddy-root "$RUNNER_TEMP/cross buddy")
           /bin/bash "$RUNNER_TEMP/wb-compat/codex-design-skill/macos/bootstrap.sh" "${opts[@]}"
           id="$(cat "$root/current-release")"
-          [[ "$id" == "2.0.1-darwin-$TARGET_ARCH-compat" ]]
+          [[ "$id" == "2.1.0-darwin-$TARGET_ARCH-compat" ]]
           release="$root/releases/$id"
           node="$release/runtime/node/bin/node"
           [[ "$("$node" -v)" == v22.24.0 ]]
@@ -142,6 +142,6 @@ jobs:
           "$node" qa/posters.mjs "$release"
           mkdir -p "$root/data"
           echo saved > "$root/data/sentinel"
-          /bin/bash "$RUNNER_TEMP/wb-2.0.1/codex-design-skill/macos/bootstrap.sh" "${opts[@]}"
-          [[ "$(cat "$root/current-release")" == "2.0.1-darwin-$TARGET_ARCH-standard" ]]
+          /bin/bash "$RUNNER_TEMP/wb-2.1.0/codex-design-skill/macos/bootstrap.sh" "${opts[@]}"
+          [[ "$(cat "$root/current-release")" == "2.1.0-darwin-$TARGET_ARCH-standard" ]]
           [[ "$(cat "$root/data/sentinel")" == saved ]]
