@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+export ASY_TEST_TRACE=1 NODE_NO_WARNINGS=1
 a=$1
 base="$(pwd)"
 t="$RUNNER_TEMP/设计 测试"
@@ -33,3 +34,4 @@ def get(e):
 assert get('codex')!=get('agent')
 print('PASS Mac upgrade, multi-edition runtime, models, poster, PSD, WorkBuddy setup and compatibility preflight')
 PY
+
