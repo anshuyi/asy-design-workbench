@@ -4,26 +4,26 @@
   "packages": {
     "darwin-arm64-compat": {
       "name": "asy-design-workbench-2.2.0-darwin-arm64-compat.zip",
-      "bytes": 495094555,
-      "sha256": "f83f5b56814057a40abdf07a6b62e0daf14095bb42096787422847959f007ea4",
+      "bytes": 495094664,
+      "sha256": "9cc9ee0a7ab5cba20155b823984213e6727206a5112f5341201a11c709172f54",
       "url": "https://github.com/anshuyi/asy-design-workbench/releases/download/v2.2.0/asy-design-workbench-2.2.0-darwin-arm64-compat.zip"
     },
     "darwin-arm64": {
       "name": "asy-design-workbench-2.2.0-darwin-arm64.zip",
-      "bytes": 503022945,
-      "sha256": "bae06236bd8487d9d3a905f9ca3a9519c37119d1cf716bd2a63854b642ed22a0",
+      "bytes": 503023054,
+      "sha256": "ccfd4601309033b4230904877d0de3128700ca9ea302c6437c38e572fc9aa88d",
       "url": "https://github.com/anshuyi/asy-design-workbench/releases/download/v2.2.0/asy-design-workbench-2.2.0-darwin-arm64.zip"
     },
     "darwin-x64-compat": {
       "name": "asy-design-workbench-2.2.0-darwin-x64-compat.zip",
-      "bytes": 503350060,
-      "sha256": "c33fec68eb56f44bd98cb8c69d318a4ce24e63aa6340bafd80a4cdb75b98cccf",
+      "bytes": 503350169,
+      "sha256": "104e2a0334fe4893c80c55565ebda5e95779a533b39c4ba716e023fe14c15531",
       "url": "https://github.com/anshuyi/asy-design-workbench/releases/download/v2.2.0/asy-design-workbench-2.2.0-darwin-x64-compat.zip"
     },
     "darwin-x64": {
       "name": "asy-design-workbench-2.2.0-darwin-x64.zip",
-      "bytes": 511966495,
-      "sha256": "7fbd9c9a0b2f7caba95f479d6805d1d2c7baea708587285867a70fed6fd05a68",
+      "bytes": 511966604,
+      "sha256": "4c81529e23560a43548ebce1199afdd9bf2c2092eb701eb09fdbc5e56a2a57d3",
       "url": "https://github.com/anshuyi/asy-design-workbench/releases/download/v2.2.0/asy-design-workbench-2.2.0-darwin-x64.zip"
     },
     "win32-x64": {
