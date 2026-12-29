@@ -1,0 +1,21 @@
+name: ASY Design Windows upgrades
+on:
+  push:
+    branches: ['qa/v2.2.0-01a2bf8e']
+    paths: ['install/windows.ps1','.github/kit/win-native.ps1','.github/workflows/rcwin.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        prior: ['2.0.0','2.0.1']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python .github/kit/assemble.py win32
+      - run: ./.github/kit/win-native.ps1 "${{ matrix.prior }}"

@@ -2,6 +2,7 @@ name: ASY Design 2.2.0 candidate tests
 on:
   push:
     branches: ['qa/v2.2.0-01a2bf8e']
+    paths: ['.github/kit/mac-native.sh','.github/workflows/rc.yml']
 permissions:
   contents: read
 jobs:
@@ -22,4 +23,5 @@ jobs:
           persist-credentials: false
       - run: python3 .github/kit/assemble.py darwin-${{ matrix.arch }}
       - run: /bin/bash .github/kit/mac-native.sh ${{ matrix.arch }}
+
 
