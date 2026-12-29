@@ -1,0 +1,29 @@
+name: Assemble verified ASY 2.2.0 draft
+on:
+  push:
+    branches: ['qa/v2.2.0-01a2bf8e']
+    paths: ['.github/workflows/release-draft.yml']
+permissions:
+  contents: write
+jobs:
+  assemble:
+    if: github.repository == 'anshuyi/asy-design-workbench'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 .github/kit/assemble.py
+      - name: Verify pinned draft and upload missing files only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=anshuyi/asy-design-workbench
+          state="$(gh api repos/$repo/releases/501780139 --jq '[.tag_name,.draft,.target_commitish] | join(" ")')"
+          test "$state" = "v2.2.0 true cafb4e332f341084aebc023958520758c09c9b88"
+          gh release download v2.2.0 -R "$repo" --pattern SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          gh release upload v2.2.0 -R "$repo" asy-design-workbench-2.2.0-*.zip
+
