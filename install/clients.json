@@ -1,0 +1,25 @@
+{
+  "Codex": {
+    "edition": "codex",
+    "runner": "run-codex",
+    "provider": "native",
+    "externalKey": false
+  },
+  "WorkBuddy": {
+    "edition": "agent",
+    "runner": "run-agent",
+    "provider": "account",
+    "required": [
+      "registered",
+      "installedSkill",
+      "design_health"
+    ]
+  },
+  "MCP": {
+    "edition": "agent",
+    "runner": "run-agent",
+    "registration": "import-if-needed"
+  },
+  "ambiguous": "ask-once",
+  "silentFallback": false
+}

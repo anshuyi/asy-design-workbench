@@ -1,0 +1,22 @@
+name: Test Windows install from published ZIP
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        prior: ['2.0.0','2.0.1']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $p=(Get-Content -Raw install/releases.json | ConvertFrom-Json).packages.'win32-x64'
+          curl.exe --retry 3 -fsSL $p.url -o $p.name
+          if($LASTEXITCODE -or (Get-FileHash $p.name).Hash -ne $p.sha256){throw 'release mismatch'}
+          ./tests/win-native.ps1 "${{ matrix.prior }}"

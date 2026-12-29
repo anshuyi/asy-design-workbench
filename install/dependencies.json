@@ -1,0 +1,26 @@
+{
+  "bundled": [
+    "Node.js",
+    "Python",
+    "Pillow",
+    "numpy",
+    "psd_tools",
+    "PhotoCraft",
+    "ag-psd",
+    "sharp",
+    "SQLite",
+    "ONNX Runtime Web",
+    "Noto Sans SC",
+    "Noto Serif SC"
+  ],
+  "offlineModels": [
+    "modnet.onnx",
+    "u2netp.onnx",
+    "inpaint.onnx"
+  ],
+  "localOnly": true,
+  "externalOptional": [
+    "绘画账户",
+    "用户授权的在线图像服务"
+  ]
+}

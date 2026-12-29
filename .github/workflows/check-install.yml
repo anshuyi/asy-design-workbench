@@ -1,0 +1,17 @@
+name: Check installer metadata and scripts
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 tests/check-release.py && bash -n install/macos.sh && sh install/probe.sh
+      - shell: pwsh
+        run: |
+          $errors=$null
+          $null=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'install/windows.ps1'),[ref]$null,[ref]$errors)
+          if($errors){throw $errors[0]}

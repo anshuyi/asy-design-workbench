@@ -1,16 +1,26 @@
-# AI设计大师 V2.1.0
+# AI设计大师 V2.2.0
 
-把下面对应的一段话复制给你正在使用的桌面智能体。两个版本共用同一个安装链接。
+**复制下面一段话，发给正在使用的 Codex、WorkBuddy 或支持本机操作的桌面智能体。**
 
-**第一次安装**
+```text
+请打开 https://github.com/anshuyi/asy-design-workbench ，按仓库安装技能为当前客户端安装或升级 AI 设计大师。保留旧作品，自动检查和修复，实测通过后打开工作台，按需引导我配置账户。
+```
 
-> 请打开 https://github.com/anshuyi/asy-design-workbench ，读取仓库里的 SKILL.md，自动识别当前智能体和电脑系统，帮我安装对应的 AI设计大师 V2.1.0。装好后打开工作台，确认版本号是 2.1.0，并告诉我装的是 Codex 版还是通用版。
+已有安装会先检查版本和健康状态。请先保存所有窗口的手稿。若旧版只显示“临时连接”，确认你仍能取得原密钥后再停旧版。首次安装需要下载一份匹配的安装包，离线模型验收会用几分钟，请勿反复启动。
 
-**升级旧版**
+|你正在用的工具|安装完成后应该看到|
+|---|---|
+|Codex|页脚显示 Codex，使用对话内置生图，无需第三方密钥|
+|WorkBuddy|页脚显示通用版，客户端可调用 design_health，在线生图时再连接账户|
+|其他支持本地 MCP 的智能体|通用版，按提示导入连接器并复测|
 
-> 请打开 https://github.com/anshuyi/asy-design-workbench ，读取仓库里的 SKILL.md，帮我把 AI设计大师原地升级到 V2.1.0。先确认手稿已保存。如果显示“临时连接”，等我确认能取到原密钥后再停止旧服务。请做好备份，保留作品、历史和账户设置。升级后打开工作台，核对版本号、原作品和账户状态。不要卸载旧版或清空数据。
+**安装后打不开或版本不对**，把下面这句话交给同一台电脑上的智能体。
 
-[智能体安装步骤和下载校验](SKILL.md) · [V2.1.0 发布记录](https://github.com/anshuyi/asy-design-workbench/releases/tag/v2.1.0)
+```text
+按 https://github.com/anshuyi/asy-design-workbench 检查我当前的 AI 设计大师，保留作品与配置，修复失败的部分并复测。请说明本地功能、客户端连接和在线生图分别是否通过。
+```
+
+[安装技能](SKILL.md) · [故障处理](docs/troubleshooting.md) · [升级保护](docs/upgrade.md) · [验收说明](docs/checks.md) · [版本与下载校验](install/releases.json) · [发布页](https://github.com/anshuyi/asy-design-workbench/releases/latest)
 
 ## 通用版如何保存连接
 
@@ -42,4 +52,4 @@
 - 通用版遇到连接问题，请在工作台右上角点账户按钮，再点「一键检测」和「复制报告」。只分享检测报告，别把密钥发到聊天里。看到「临时连接」仍可画图，关闭全部工作台页面约两分钟后临时密钥会清除。
 - [查看旧版长海报、图层编辑和故障排查图解](https://github.com/anshuyi/asy-design-workbench/blob/v1.7.2/README.md#从文章做一张长海报)。老教程中的安装步骤和版本号以本页为准。
 
-[查看上一版 V2.0.1](https://github.com/anshuyi/asy-design-workbench/releases/tag/v2.0.1) · [V2.1.0 文件校验表](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.1.0/SHA256SUMS.txt)
+[上一版 V2.1.0](https://github.com/anshuyi/asy-design-workbench/releases/tag/v2.1.0) · [V2.2.0 校验表](https://github.com/anshuyi/asy-design-workbench/releases/download/v2.2.0/SHA256SUMS.txt)
